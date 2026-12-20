@@ -11,6 +11,7 @@ use crate::pieces::falconf_init::FalconfInit;
 use crate::pieces::file::File;
 use crate::pieces::gsettings::Gsettings;
 use crate::pieces::manual::Manual;
+use crate::pieces::uv_tool::UvTool;
 use crate::utils::print_id;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -29,6 +30,7 @@ pub mod falconf_init;
 pub mod file;
 pub mod gsettings;
 pub mod manual;
+pub mod uv_tool;
 
 macro_rules! unknown {
     ($command:expr, $target:expr, $args:expr) => {{
@@ -80,6 +82,7 @@ pub enum NonBulkPieceEnum {
     File(File),
     Manual(Manual),
     Gsettings(Gsettings),
+    UvTool(UvTool),
     FalconfInit(FalconfInit),
 }
 
@@ -90,6 +93,7 @@ impl NonBulkPieceEnum {
             Self::File(file) => file.execute(ctx),
             Self::Manual(manual) => manual.execute(ctx),
             Self::Gsettings(gsettings) => gsettings.execute(ctx),
+            Self::UvTool(uv_tool) => uv_tool.execute(ctx),
             Self::FalconfInit(falconf_init) => falconf_init.execute(ctx),
         }
     }
@@ -100,6 +104,7 @@ impl NonBulkPieceEnum {
             Self::File(file) => file.undo(ctx),
             Self::Manual(manual) => manual.undo(ctx),
             Self::Gsettings(gsettings) => gsettings.undo(ctx),
+            Self::UvTool(uv_tool) => uv_tool.undo(ctx),
             Self::FalconfInit(falconf_init) => falconf_init.undo(ctx),
         }
     }
@@ -110,6 +115,7 @@ impl NonBulkPieceEnum {
             Self::File(file) => file.seed(ctx),
             Self::Manual(manual) => manual.seed(ctx),
             Self::Gsettings(gsettings) => gsettings.seed(ctx),
+            Self::UvTool(uv_tool) => uv_tool.seed(ctx),
             Self::FalconfInit(falconf_init) => falconf_init.seed(ctx),
         }
     }
@@ -268,6 +274,7 @@ impl PieceEnum {
             Self::NonBulk(NonBulkPieceEnum::File(_)) => cli::Piece::File,
             Self::NonBulk(NonBulkPieceEnum::Manual(_)) => cli::Piece::Manual,
             Self::NonBulk(NonBulkPieceEnum::Gsettings(_)) => cli::Piece::Gsettings,
+            Self::NonBulk(NonBulkPieceEnum::UvTool(_)) => cli::Piece::UvTool,
             Self::NonBulk(NonBulkPieceEnum::FalconfInit(_)) => return None,
         })
     }
@@ -288,6 +295,7 @@ impl PieceEnum {
                 Self::Bulk(BulkPieceEnum::CargoInstall(CargoInstall::from_cli(args)?))
             }
             cli::Piece::Conf => Self::Bulk(BulkPieceEnum::Conf(Conf::from_cli(args)?)),
+            cli::Piece::UvTool => Self::NonBulk(NonBulkPieceEnum::UvTool(UvTool::from_cli(args)?)),
         })
     }
 
@@ -352,6 +360,15 @@ impl PieceEnum {
                 }
                 ["cargo", "install", ..] => unknown!("cargo install", "cargo-install", args),
                 ["cargo", "binstall", ..] => unknown!("cargo binstall", "cargo-install", args),
+                ["uv", "tool", "install", package, extra @ ..] if !package.starts_with('-') => {
+                    info!("Using `uv-tool` piece instead of `command`");
+                    Self::NonBulk(NonBulkPieceEnum::UvTool(UvTool::from_cli_autodetected(
+                        args,
+                        package.to_string(),
+                        extra.iter().map(|&s| s.to_owned()).collect(),
+                    )))
+                }
+                ["uv", "tool", "install", ..] => unknown!("uv tool install", "uv-tool", args),
                 _ => Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(args))),
             },
         )
@@ -383,6 +400,7 @@ impl Display for NonBulkPieceEnum {
             Self::File(piece) => piece.fmt(f),
             Self::Manual(piece) => piece.fmt(f),
             Self::Gsettings(piece) => piece.fmt(f),
+            Self::UvTool(piece) => piece.fmt(f),
             Self::FalconfInit(piece) => piece.fmt(f),
         }
     }

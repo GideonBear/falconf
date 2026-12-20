@@ -28,6 +28,8 @@ pub enum Piece {
     DebGet,
     /// Installs a cargo crate using `cargo install`, or `cargo binstall` if available. Expects a crate name as value.
     CargoInstall,
+    /// Installs a Python tool using `uv tool install`. Expects a package name as value, optionally followed by extra `uv tool install` arguments like `--from` or `--with`.
+    UvTool,
     /// Edits a value in a ini-style (.conf, .cfg, .ini) file. Expects a file, section, key, and value as value.
     Conf,
 }
@@ -50,6 +52,7 @@ pub struct Args {
         ("_deb_get", "true", "deb-get"),
         ("_cargo_install", "true", "cargo-install"),
         ("_conf", "true", "conf"),
+        ("_uv_tool", "true", "uv-tool"),
     ])]
     pub piece: Option<Piece>,
 
@@ -84,6 +87,10 @@ pub struct Args {
     /// Alias for `--piece=conf`
     #[arg(long="conf", action=SetTrue)]
     _conf: (),
+
+    /// Alias for `--piece=uv-tool`
+    #[arg(long="uv-tool", action=SetTrue)]
+    _uv_tool: (),
 
     /// The value of the piece. For example the command, the package, etc.
     /// Quoting this is optional; both `falconf add apt install cowsay` and
@@ -186,6 +193,7 @@ pub mod tests {
             _deb_get: (),
             _cargo_install: (),
             _conf: (),
+            _uv_tool: (),
             value,
             group,
             label: labels,
