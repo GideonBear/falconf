@@ -127,7 +127,9 @@ enum Commands {
     #[command(about = "Watch a conf/ini file for changes while you edit settings")]
     WatchConf(watch_conf::Args),
 
-    #[command(about = "Mark a piece as done on this machine without executing it")]
+    #[command(
+        about = "Mark a piece as done (or with --undo, not done) on this machine without executing or undoing it"
+    )]
     Done(done::Args),
 
     #[command(about = "Generate a script to init a fresh machine")]

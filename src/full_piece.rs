@@ -135,6 +135,10 @@ impl FullPiece {
         self.done_on.insert(machine);
     }
 
+    pub fn not_done(&mut self, machine: Machine) {
+        self.done_on.remove(&machine);
+    }
+
     pub fn add(&mut self, ctx: &ExecutionContext, done: bool) -> Result<u32> {
         let id = Self::new_id();
 

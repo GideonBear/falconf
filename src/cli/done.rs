@@ -11,6 +11,10 @@ pub struct Args {
     #[clap(required = true)]
     #[arg(add = ArgValueCandidates::new(complete::pieces))]
     pub(crate) pieces: Vec<PieceRef>,
+
+    /// Mark the pieces as not done on this machine, without undoing them
+    #[arg(long)]
+    undo: bool,
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -33,7 +37,12 @@ pub fn done(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
 
     for piece in to_done {
         #[expect(clippy::missing_panics_doc, reason = "Checked above")]
-        pieces.get_mut(&piece).unwrap().done(ctx.machine);
+        let piece = pieces.get_mut(&piece).unwrap();
+        if args.undo {
+            piece.not_done(ctx.machine);
+        } else {
+            piece.done(ctx.machine);
+        }
     }
 
     // Push changes
