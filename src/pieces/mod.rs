@@ -257,6 +257,21 @@ impl PieceEnum {
         })
     }
 
+    /// The type of this piece as given to `--piece`, or `None` if it cannot be added from the cli
+    pub const fn cli_piece(&self) -> Option<cli::Piece> {
+        Some(match self {
+            Self::Bulk(BulkPieceEnum::Apt(_)) => cli::Piece::Apt,
+            Self::Bulk(BulkPieceEnum::DebGet(_)) => cli::Piece::DebGet,
+            Self::Bulk(BulkPieceEnum::CargoInstall(_)) => cli::Piece::CargoInstall,
+            Self::Bulk(BulkPieceEnum::Conf(_)) => cli::Piece::Conf,
+            Self::NonBulk(NonBulkPieceEnum::Command(_)) => cli::Piece::Command,
+            Self::NonBulk(NonBulkPieceEnum::File(_)) => cli::Piece::File,
+            Self::NonBulk(NonBulkPieceEnum::Manual(_)) => cli::Piece::Manual,
+            Self::NonBulk(NonBulkPieceEnum::Gsettings(_)) => cli::Piece::Gsettings,
+            Self::NonBulk(NonBulkPieceEnum::FalconfInit(_)) => return None,
+        })
+    }
+
     fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
         Ok(match piece {
             cli::Piece::Apt => Self::Bulk(BulkPieceEnum::Apt(Apt::from_cli(args)?)),

@@ -1,5 +1,5 @@
 use crate::cli::machines::MachineRef;
-use crate::cli::{TopLevelArgs, complete};
+use crate::cli::{TopLevelArgs, add, complete};
 use crate::execution_context::ExecutionContext;
 use crate::installation::Installation;
 use crate::utils::print_id_raw;
@@ -21,6 +21,10 @@ pub struct Args {
     /// all the given labels.
     #[arg(long, add = ArgValueCandidates::new(complete::labels))]
     label: Vec<String>,
+
+    /// Only show pieces of this type. When given multiple times, show pieces of any of them.
+    #[arg(long)]
+    piece: Vec<add::Piece>,
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -45,6 +49,14 @@ pub fn list<W: Write>(
             }
         }
         if !labels.is_subset(&piece.labels) {
+            continue;
+        }
+        if !args.piece.is_empty()
+            && !piece
+                .piece
+                .cli_piece()
+                .is_some_and(|kind| args.piece.contains(&kind))
+        {
             continue;
         }
 
@@ -231,6 +243,7 @@ pub mod tests {
                 for_: None,
                 ids: false,
                 label: vec![],
+                piece: vec![],
             };
             let mut writer = vec![];
 
@@ -308,6 +321,7 @@ pub mod tests {
             for_: None,
             ids: true,
             label: label.iter().map(|&l| l.to_owned()).collect(),
+            piece: vec![],
         };
         let mut writer = vec![];
         list(
@@ -354,6 +368,44 @@ pub mod tests {
             assert!(edit_labels(f, &[], &["z"]).is_err());
             assert!(edit_labels(f, &["y"], &["y"]).is_err());
             assert_eq!(count_with_labels(f, &["y"])?, 1);
+
+            Ok(())
+        })
+    }
+
+    fn count_with_pieces(f: &Path, piece: &[add::Piece]) -> Result<usize> {
+        let args = Args {
+            for_: None,
+            ids: true,
+            label: vec![],
+            piece: piece.to_vec(),
+        };
+        let mut writer = vec![];
+        list(
+            TopLevelArgs::new_testing(f.to_path_buf(), true),
+            args,
+            &mut writer,
+        )?;
+        Ok(String::from_utf8(writer)?.lines().count())
+    }
+
+    #[test]
+    fn test_list_piece() -> Result<()> {
+        let mut env = TestEnv::new(1)?;
+
+        env.with(0, |f| {
+            add_util(f, add::Piece::Apt, vec![String::from("a")])?;
+            add_util(f, add::Piece::DebGet, vec![String::from("b")])?;
+            add_util(f, add::Piece::DebGet, vec![String::from("c")])?;
+
+            // Including the falconf init piece
+            assert_eq!(count_with_pieces(f, &[])?, 4);
+            assert_eq!(count_with_pieces(f, &[add::Piece::DebGet])?, 2);
+            assert_eq!(
+                count_with_pieces(f, &[add::Piece::Apt, add::Piece::DebGet])?,
+                3
+            );
+            assert_eq!(count_with_pieces(f, &[add::Piece::Conf])?, 0);
 
             Ok(())
         })
