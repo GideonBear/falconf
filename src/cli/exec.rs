@@ -38,13 +38,19 @@ pub fn exec(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
 
     for &id in piece_ids.iter() {
         let piece = pieces.get(&id).ok_or_eyre("Piece not found")?;
-        if let Todo::Noop = piece.todo(&ctx)
-            && !args.redo
-        {
-            return Err(eyre!(
-                "Piece {} is not pending execution or undo, but --redo was not passed",
-                print_id_raw(id)
-            ));
+        if let Todo::Noop = piece.todo(&ctx) {
+            if !args.redo {
+                return Err(eyre!(
+                    "Piece {} is not pending execution or undo, but --redo was not passed",
+                    print_id_raw(id)
+                ));
+            }
+            if !ctx.machine_data.in_group(ctx.machine, &piece.group) {
+                return Err(eyre!(
+                    "Piece {} is not done on this machine and does not apply to it, so there is nothing to redo",
+                    print_id_raw(id)
+                ));
+            }
         }
     }
 
@@ -71,4 +77,37 @@ pub fn exec(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
     repo.write_and_push(vec![], None)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::cli::add;
+    use crate::cli::add::tests::add_util;
+    use crate::cli::undo::tests::undo_util;
+    use crate::testing::{TestEnv, get_piece};
+
+    #[test]
+    fn test_redo_undone_piece() -> Result<()> {
+        let mut env = TestEnv::new(1)?;
+
+        env.with(0, |f| {
+            add_util(f, add::Piece::Command, vec!["true".to_string()])?;
+            let piece = get_piece(f, 1)?;
+            undo_util(f, piece)?;
+
+            // Not done here and not in this machine's group, so there is nothing to redo
+            let result = exec(
+                TopLevelArgs::new_testing(f.clone(), true),
+                Args {
+                    pieces: vec![piece],
+                    redo: true,
+                },
+            );
+            assert!(result.is_err());
+            Ok(())
+        })?;
+
+        Ok(())
+    }
 }
