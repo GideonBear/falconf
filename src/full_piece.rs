@@ -302,7 +302,6 @@ impl FullPiece {
         }
     }
 
-    #[cfg(test)]
     pub const fn done_on(&self) -> &BTreeSet<Machine> {
         &self.done_on
     }
