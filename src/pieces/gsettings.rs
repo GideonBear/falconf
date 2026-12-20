@@ -6,7 +6,6 @@ use crate::utils::confirm;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
-use shell_words::quote;
 use std::fmt::{Display, Formatter};
 use std::process::Command;
 
@@ -21,16 +20,7 @@ pub struct Gsettings {
 
 impl Piece for Gsettings {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        Ok((
-            format!(
-                "gsettings set {} {} {}",
-                quote(&self.schema),
-                quote(&self.key),
-                quote(&self.value)
-            ),
-            true,
-            None,
-        ))
+        Ok((self.to_string(), true, None))
     }
 }
 

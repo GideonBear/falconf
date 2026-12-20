@@ -20,7 +20,7 @@ pub struct Command {
 
 impl Piece for Command {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        Ok((self.command.clone(), true, None))
+        Ok((self.to_string(), true, None))
     }
 }
 

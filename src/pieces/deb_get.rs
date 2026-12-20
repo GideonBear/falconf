@@ -5,7 +5,6 @@ use crate::piece::{BulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
-use shell_words::quote;
 use std::fmt::{Display, Formatter};
 use std::process;
 
@@ -18,11 +17,7 @@ pub struct DebGet {
 
 impl Piece for DebGet {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        Ok((
-            format!("deb-get install {}", quote(&self.package)),
-            true,
-            None,
-        ))
+        Ok((self.to_string(), true, None))
     }
 }
 

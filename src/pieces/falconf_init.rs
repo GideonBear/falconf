@@ -3,7 +3,6 @@ use crate::piece::{NonBulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
-use shell_words::quote;
 use std::fmt::{Display, Formatter};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,7 +13,7 @@ pub struct FalconfInit {
 
 impl Piece for FalconfInit {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        Ok((format!("falconf init {}", quote(&self.remote)), true, None))
+        Ok((self.to_string(), true, None))
     }
 }
 
