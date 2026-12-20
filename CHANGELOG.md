@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7](https://github.com/GideonBear/falconf/compare/v0.5.6...v0.5.7) - 2026-12-20
+
+### Added
+- *(list)* add --piece to only show pieces of the given types
+- *(exec)* add --force-undo to undo pieces on this machine without changing their group
+- *(done)* add --undo to mark pieces as not done on this machine without undoing them
+
+### Fixed
+- *(exec)* don't panic on --redo for a piece that isn't done here and doesn't apply here
+
 ## [0.5.6](https://github.com/GideonBear/falconf/compare/v0.5.5...v0.5.6) - 2026-11-21
 
 ### Added
