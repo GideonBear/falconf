@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetect, Autodetectable, NonBulkPiece, Piece};
+use crate::piece::{Autodetect, NonBulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
@@ -21,9 +21,7 @@ impl Piece for UvTool {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
     }
-}
 
-impl Autodetectable for UvTool {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         match command {
             &["uv", "tool", "install", package, ref extra @ ..] if !package.starts_with('-') => {

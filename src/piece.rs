@@ -25,11 +25,12 @@ impl<T> Autodetect<T> {
 pub trait Piece: Display {
     /// Returns: (command, done, post_init_command)
     fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)>;
-}
 
-pub trait Autodetectable: Sized {
     /// Try to autodetect this piece from a shell-split CLI command.
-    fn autodetect(_command: &[&str]) -> Result<Autodetect<Self>> {
+    fn autodetect(_command: &[&str]) -> Result<Autodetect<Self>>
+    where
+        Self: Sized,
+    {
         Ok(Autodetect::NotMatched)
     }
 }

@@ -1,6 +1,6 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
-use crate::piece::{Autodetectable, BulkPiece, Piece};
+use crate::piece::{BulkPiece, Piece};
 use crate::utils::{confirm, write_file};
 use color_eyre::Result;
 use color_eyre::eyre::{Context, eyre};
@@ -27,8 +27,6 @@ impl Piece for Conf {
         ))
     }
 }
-
-impl Autodetectable for Conf {}
 
 impl BulkPiece for Conf {
     fn execute_bulk(pieces: Vec<&mut Self>, _ctx: &ExecutionContext) -> Result<()> {

@@ -1,7 +1,7 @@
 use crate::cli;
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
-use crate::piece::{Autodetect, Autodetectable, BulkPiece, NonBulkPiece, Piece};
+use crate::piece::{Autodetect, BulkPiece, NonBulkPiece, Piece};
 use crate::utils::print_id;
 use color_eyre::Result;
 use derive_more::{Display, From};
@@ -218,7 +218,7 @@ impl PieceEnum {
         })
     }
 
-    fn detect<P: Autodetectable + Into<Self>>(command: &[&str]) -> Result<Autodetect<Self>> {
+    fn detect<P: Piece + Into<Self>>(command: &[&str]) -> Result<Autodetect<Self>> {
         Ok(P::autodetect(command)?.map(Into::into))
     }
 

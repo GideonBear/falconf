@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetectable, NonBulkPiece, Piece};
+use crate::piece::{NonBulkPiece, Piece};
 use crate::utils::{join_value, prompt};
 use color_eyre::Result;
 use serde::{Deserialize, Serialize};
@@ -23,8 +23,6 @@ impl Piece for Command {
         Ok((self.to_string(), true, None))
     }
 }
-
-impl Autodetectable for Command {}
 
 impl NonBulkPiece for Command {
     fn execute(&mut self, _ctx: &ExecutionContext) -> Result<()> {

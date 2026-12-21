@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetect, Autodetectable, BulkPiece, Piece};
+use crate::piece::{Autodetect, BulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
@@ -19,9 +19,7 @@ impl Piece for DebGet {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
     }
-}
 
-impl Autodetectable for DebGet {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         match command {
             &["deb-get", "install", package] => Ok(Autodetect::Detected(Self {

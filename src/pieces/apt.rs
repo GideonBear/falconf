@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetect, Autodetectable, BulkPiece, Piece};
+use crate::piece::{Autodetect, BulkPiece, Piece};
 use crate::pieces::without_flags;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -20,9 +20,7 @@ impl Piece for Apt {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
     }
-}
 
-impl Autodetectable for Apt {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         if let &["apt", "install", package] = without_flags(command, &["-y", "--yes"]).as_slice()
             && !package.starts_with('-')
