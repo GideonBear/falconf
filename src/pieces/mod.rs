@@ -15,10 +15,10 @@ use crate::pieces::manual::Manual;
 use crate::pieces::uv_tool::UvTool;
 use crate::utils::print_id;
 use color_eyre::Result;
+use derive_more::Display;
 use itertools::Itertools as _;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
-use std::fmt::{Display, Formatter};
 use std::iter;
 
 pub mod apt;
@@ -42,7 +42,7 @@ fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
         .collect()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
 #[serde(untagged)]
 pub enum PieceEnum {
@@ -51,7 +51,7 @@ pub enum PieceEnum {
 }
 
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
 pub enum BulkPieceEnum {
     Apt(Apt),
@@ -74,7 +74,7 @@ impl BulkPieceEnum {
 }
 
 #[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
 pub enum NonBulkPieceEnum {
     Command(Command),
@@ -367,40 +367,6 @@ impl PieceEnum {
         match self {
             Self::Bulk(piece) => piece.seed(ctx),
             Self::NonBulk(piece) => piece.seed(ctx),
-        }
-    }
-}
-
-impl Display for BulkPieceEnum {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Apt(piece) => piece.fmt(f),
-            Self::AptRemove(piece) => piece.fmt(f),
-            Self::DebGet(piece) => piece.fmt(f),
-            Self::CargoInstall(piece) => piece.fmt(f),
-            Self::Conf(piece) => piece.fmt(f),
-        }
-    }
-}
-
-impl Display for NonBulkPieceEnum {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Command(piece) => piece.fmt(f),
-            Self::File(piece) => piece.fmt(f),
-            Self::Manual(piece) => piece.fmt(f),
-            Self::Gsettings(piece) => piece.fmt(f),
-            Self::UvTool(piece) => piece.fmt(f),
-            Self::FalconfInit(piece) => piece.fmt(f),
-        }
-    }
-}
-
-impl Display for PieceEnum {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Bulk(piece) => piece.fmt(f),
-            Self::NonBulk(piece) => piece.fmt(f),
         }
     }
 }

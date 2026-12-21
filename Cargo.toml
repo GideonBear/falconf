@@ -33,6 +33,7 @@ seq-macro = "0.3.6"
 ini-preserve = "0.1.4"
 clap_complete = { version = "4.6.11", features = ["unstable-dynamic"] }
 strum = { version = "0.28.0", features = ["derive"] }
+derive_more = { version = "2.1.1", features = ["display"] }
 
 [dev-dependencies]
 ctor = "=1.0.14"
