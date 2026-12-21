@@ -3,6 +3,7 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::piece::{BulkPiece, NonBulkPiece as _, Piece};
 use crate::pieces::apt::Apt;
+use crate::pieces::apt_remove::AptRemove;
 use crate::pieces::cargo_install::CargoInstall;
 use crate::pieces::command::Command;
 use crate::pieces::conf::Conf;
@@ -23,6 +24,7 @@ use std::iter;
 use std::path::Path;
 
 pub mod apt;
+pub mod apt_remove;
 pub mod cargo_install;
 pub mod command;
 pub mod conf;
@@ -68,6 +70,7 @@ pub enum PieceEnum {
 #[cfg_attr(test, derive(PartialEq))]
 pub enum BulkPieceEnum {
     Apt(Apt),
+    AptRemove(AptRemove),
     DebGet(DebGet),
     CargoInstall(CargoInstall),
     Conf(Conf),
@@ -77,6 +80,7 @@ impl BulkPieceEnum {
     fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         match self {
             Self::Apt(apt) => apt.seed(ctx),
+            Self::AptRemove(apt_remove) => apt_remove.seed(ctx),
             Self::DebGet(deb_get) => deb_get.seed(ctx),
             Self::CargoInstall(cargo_install) => cargo_install.seed(ctx),
             Self::Conf(conf) => conf.seed(ctx),
@@ -172,7 +176,11 @@ impl PieceEnum {
         //     warn!("Dry run! Not doing anything.");
         //     return Ok(());
         // }
-        let (apt, deb_get, cargo_install, conf, non_bulk) = Self::sort_pieces(pieces);
+        let (apt, apt_remove, deb_get, cargo_install, conf, non_bulk) = Self::sort_pieces(pieces);
+
+        // Pieces that we want to run first
+        Self::run_bulk(action, apt_remove, ctx)?;
+
         Self::run_bulk(action, apt, ctx)?;
         Self::run_bulk(action, deb_get, ctx)?;
         Self::run_bulk(action, cargo_install, ctx)?;
@@ -244,12 +252,14 @@ impl PieceEnum {
         pieces: Vec<(u32, &mut Self, F)>,
     ) -> (
         Vec<(u32, &mut Apt, F)>,
+        Vec<(u32, &mut AptRemove, F)>,
         Vec<(u32, &mut DebGet, F)>,
         Vec<(u32, &mut CargoInstall, F)>,
         Vec<(u32, &mut Conf, F)>,
         Vec<(u32, &mut NonBulkPieceEnum, F)>,
     ) {
         let mut apt = vec![];
+        let mut apt_remove = vec![];
         let mut deb_get = vec![];
         let mut cargo_install = vec![];
         let mut conf = vec![];
@@ -257,13 +267,14 @@ impl PieceEnum {
         for (id, piece, cb) in pieces {
             match piece {
                 Self::Bulk(BulkPieceEnum::Apt(p)) => apt.push((id, p, cb)),
+                Self::Bulk(BulkPieceEnum::AptRemove(p)) => apt_remove.push((id, p, cb)),
                 Self::Bulk(BulkPieceEnum::DebGet(p)) => deb_get.push((id, p, cb)),
                 Self::Bulk(BulkPieceEnum::CargoInstall(p)) => cargo_install.push((id, p, cb)),
                 Self::Bulk(BulkPieceEnum::Conf(p)) => conf.push((id, p, cb)),
                 Self::NonBulk(piece) => non_bulk.push((id, piece, cb)),
             }
         }
-        (apt, deb_get, cargo_install, conf, non_bulk)
+        (apt, apt_remove, deb_get, cargo_install, conf, non_bulk)
     }
 
     pub fn from_cli(args: &add::Args) -> Result<Self> {
@@ -277,6 +288,7 @@ impl PieceEnum {
     pub const fn cli_piece(&self) -> Option<cli::Piece> {
         Some(match self {
             Self::Bulk(BulkPieceEnum::Apt(_)) => cli::Piece::Apt,
+            Self::Bulk(BulkPieceEnum::AptRemove(_)) => cli::Piece::AptRemove,
             Self::Bulk(BulkPieceEnum::DebGet(_)) => cli::Piece::DebGet,
             Self::Bulk(BulkPieceEnum::CargoInstall(_)) => cli::Piece::CargoInstall,
             Self::Bulk(BulkPieceEnum::Conf(_)) => cli::Piece::Conf,
@@ -292,6 +304,9 @@ impl PieceEnum {
     fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
         Ok(match piece {
             cli::Piece::Apt => Self::Bulk(BulkPieceEnum::Apt(Apt::from_cli(args)?)),
+            cli::Piece::AptRemove => {
+                Self::Bulk(BulkPieceEnum::AptRemove(AptRemove::from_cli(args)?))
+            }
             cli::Piece::Command => {
                 Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(args)))
             }
@@ -327,6 +342,15 @@ impl PieceEnum {
                 args,
                 package.to_string(),
             ))));
+        }
+        if let ["apt", "remove" | "autoremove" | "purge", package] =
+            without_flags(&command, &["-y", "--yes", "--autoremove"]).as_slice()
+            && !package.starts_with('-')
+        {
+            info!("Using `apt-remove` piece instead of `command`");
+            return Ok(Self::Bulk(BulkPieceEnum::AptRemove(
+                AptRemove::from_cli_autodetected(args, package.to_string()),
+            )));
         }
         if let ["cargo", "install" | "binstall", crate_] =
             without_flags(&command, &["-y", "--no-confirm"]).as_slice()
@@ -390,6 +414,7 @@ impl Display for BulkPieceEnum {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Apt(piece) => piece.fmt(f),
+            Self::AptRemove(piece) => piece.fmt(f),
             Self::DebGet(piece) => piece.fmt(f),
             Self::CargoInstall(piece) => piece.fmt(f),
             Self::Conf(piece) => piece.fmt(f),

@@ -18,6 +18,8 @@ pub enum Piece {
     Command,
     /// Installs an apt package. Expects a package name as value.
     Apt,
+    /// Removes an apt package (and its no longer needed dependencies). Expects a package name as value.
+    AptRemove,
     /// Links a file to the repo. Expects a path (absolute or relative) as value.
     File,
     /// Request the user to perform an action manually *sad robot face*. Expects a message for the user (description of the action) as value.
@@ -46,6 +48,7 @@ pub struct Args {
     #[arg(long = "piece", num_args = 1, require_equals=true, default_value_ifs=[
         ("_command", "true", "command"),
         ("_apt", "true", "apt"),
+        ("_apt_remove", "true", "apt-remove"),
         ("_file", "true", "file"),
         ("_manual", "true", "manual"),
         ("_gsettings", "true", "gsettings"),
@@ -63,6 +66,10 @@ pub struct Args {
     /// Alias for `--piece=apt`
     #[arg(long="apt", action=SetTrue)]
     _apt: (),
+
+    /// Alias for `--piece=apt-remove`
+    #[arg(long="apt-remove", action=SetTrue)]
+    _apt_remove: (),
 
     /// Alias for `--piece=file`
     #[arg(long="file", short='f', action=SetTrue)]
@@ -187,6 +194,7 @@ pub mod tests {
             piece,
             _command: (),
             _apt: (),
+            _apt_remove: (),
             _file: (),
             _manual: (),
             _gsettings: (),
