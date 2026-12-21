@@ -1,6 +1,5 @@
 use crate::execution_context::ExecutionContext;
 use color_eyre::Result;
-use enum_dispatch::enum_dispatch;
 use std::fmt::Display;
 
 pub enum Autodetect<T> {
@@ -23,7 +22,6 @@ impl<T> Autodetect<T> {
     }
 }
 
-#[enum_dispatch]
 pub trait Piece: Display {
     /// Returns: (command, done, post_init_command)
     fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)>;

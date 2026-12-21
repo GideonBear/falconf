@@ -2,37 +2,13 @@ use crate::cli;
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::piece::{Autodetect, Autodetectable, BulkPiece, NonBulkPiece, Piece};
-use crate::pieces::apt::Apt;
-use crate::pieces::apt_remove::AptRemove;
-use crate::pieces::cargo_install::CargoInstall;
-use crate::pieces::command::Command;
-use crate::pieces::conf::Conf;
-use crate::pieces::deb_get::DebGet;
-use crate::pieces::falconf_init::FalconfInit;
-use crate::pieces::file::File;
-use crate::pieces::gsettings::Gsettings;
-use crate::pieces::manual::Manual;
-use crate::pieces::uv_tool::UvTool;
 use crate::utils::print_id;
 use color_eyre::Result;
-use derive_more::Display;
-use enum_dispatch::enum_dispatch;
+use derive_more::{Display, From};
 use itertools::Itertools as _;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::iter;
-
-pub mod apt;
-pub mod apt_remove;
-pub mod cargo_install;
-pub mod command;
-pub mod conf;
-pub mod deb_get;
-pub mod falconf_init;
-pub mod file;
-pub mod gsettings;
-pub mod manual;
-pub mod uv_tool;
 
 fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
     let Some((&program, args)) = command.split_first() else {
@@ -43,24 +19,106 @@ fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
         .collect()
 }
 
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, Display)]
-#[cfg_attr(test, derive(PartialEq))]
-#[enum_dispatch(Piece)]
-pub enum PieceEnum {
-    // Bulk pieces
-    Apt(Apt),
-    AptRemove(AptRemove),
-    DebGet(DebGet),
-    CargoInstall(CargoInstall),
-    Conf(Conf),
-    // Non-bulk pieces
-    Command(Command),
-    File(File),
-    Manual(Manual),
-    Gsettings(Gsettings),
-    UvTool(UvTool),
-    FalconfInit(FalconfInit),
+type Detector = fn(&[&str]) -> Result<Autodetect<PieceEnum>>;
+
+macro_rules! define_pieces {
+    (
+        bulk: [$($bulk_mod:ident :: $bulk_variant:ident),* $(,)?],
+        non_bulk: [$($non_bulk_mod:ident :: $non_bulk_variant:ident),* $(,)?],
+        internal: [$($internal_mod:ident :: $internal_variant:ident),* $(,)?],
+    ) => {
+        $(pub mod $bulk_mod;)*
+        $(pub mod $non_bulk_mod;)*
+        $(pub mod $internal_mod;)*
+
+        $(use self::$bulk_mod::$bulk_variant;)*
+        $(use self::$non_bulk_mod::$non_bulk_variant;)*
+        $(use self::$internal_mod::$internal_variant;)*
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, Serialize, Deserialize, Display, From)]
+        #[cfg_attr(test, derive(PartialEq))]
+        pub enum PieceEnum {
+            $($bulk_variant($bulk_variant),)*
+            $($non_bulk_variant($non_bulk_variant),)*
+            $($internal_variant($internal_variant),)*
+        }
+
+        impl Piece for PieceEnum {
+            fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
+                match self {
+                    $(Self::$bulk_variant(p) => p.seed(ctx),)*
+                    $(Self::$non_bulk_variant(p) => p.seed(ctx),)*
+                    $(Self::$internal_variant(p) => p.seed(ctx),)*
+                }
+            }
+        }
+
+        impl PieceEnum {
+            const DETECTORS: &[(cli::Piece, Detector)] = &[
+                $((cli::Piece::$bulk_variant, Self::detect::<$bulk_variant>),)*
+                $((cli::Piece::$non_bulk_variant, Self::detect::<$non_bulk_variant>),)*
+            ];
+
+            fn run_multiple<F: FnMut()>(
+                action: Action,
+                pieces: Vec<(u32, &mut Self, F)>,
+                ctx: &ExecutionContext,
+            ) -> Result<()> {
+                $(let mut $bulk_mod = vec![];)*
+                let mut non_bulk: Vec<(u32, &mut dyn NonBulkPiece, F)> = vec![];
+                for (id, piece, cb) in pieces {
+                    match piece {
+                        $(Self::$bulk_variant(p) => $bulk_mod.push((id, p, cb)),)*
+                        $(Self::$non_bulk_variant(p) => non_bulk.push((id, p, cb)),)*
+                        $(Self::$internal_variant(p) => non_bulk.push((id, p, cb)),)*
+                    }
+                }
+                $(Self::run_bulk(action, $bulk_mod, ctx)?;)*
+                Self::run_multiple_non_bulk(action, non_bulk, ctx)?;
+                Ok(())
+            }
+
+            /// The type of this piece as given to `--piece`, or `None` if it cannot be added from the cli
+            pub const fn cli_piece(&self) -> Option<cli::Piece> {
+                Some(match self {
+                    $(Self::$bulk_variant(_) => cli::Piece::$bulk_variant,)*
+                    $(Self::$non_bulk_variant(_) => cli::Piece::$non_bulk_variant,)*
+                    $(Self::$internal_variant(_) => return None,)*
+                })
+            }
+
+            fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
+                Ok(match piece {
+                    $(cli::Piece::$bulk_variant => Self::$bulk_variant($bulk_variant::from_cli(args)?),)*
+                    $(cli::Piece::$non_bulk_variant => Self::$non_bulk_variant($non_bulk_variant::from_cli(args)?),)*
+                })
+            }
+        }
+    };
+}
+
+define_pieces! {
+    // Bulk pieces, in the order they are executed/undone.
+    bulk: [
+        // Pieces that we want to run first
+        apt_remove::AptRemove,
+
+        apt::Apt,
+        deb_get::DebGet,
+        cargo_install::CargoInstall,
+        conf::Conf,
+    ],
+    non_bulk: [
+        command::Command,
+        file::File,
+        manual::Manual,
+        gsettings::Gsettings,
+        uv_tool::UvTool,
+    ],
+    internal: [
+        falconf_init::FalconfInit,
+    ],
 }
 
 #[derive(Clone, Copy)]
@@ -93,28 +151,6 @@ impl PieceEnum {
         ctx: &ExecutionContext,
     ) -> Result<()> {
         Self::run_multiple(Action::Undo, pieces, ctx)
-    }
-
-    fn run_multiple<F: FnMut()>(
-        action: Action,
-        pieces: Vec<(u32, &mut Self, F)>,
-        ctx: &ExecutionContext,
-    ) -> Result<()> {
-        // if ctx.dry_run {
-        //     warn!("Dry run! Not doing anything.");
-        //     return Ok(());
-        // }
-        let (apt, apt_remove, deb_get, cargo_install, conf, non_bulk) = Self::sort_pieces(pieces);
-
-        // Pieces that we want to run first
-        Self::run_bulk(action, apt_remove, ctx)?;
-
-        Self::run_bulk(action, apt, ctx)?;
-        Self::run_bulk(action, deb_get, ctx)?;
-        Self::run_bulk(action, cargo_install, ctx)?;
-        Self::run_bulk(action, conf, ctx)?;
-        Self::run_multiple_non_bulk(action, non_bulk, ctx)?;
-        Ok(())
     }
 
     fn run_bulk<F: FnMut(), P: BulkPiece>(
@@ -175,77 +211,10 @@ impl PieceEnum {
         Ok(())
     }
 
-    #[expect(clippy::type_complexity)] // This is pretty clean
-    pub fn sort_pieces<F: FnMut()>(
-        pieces: Vec<(u32, &mut Self, F)>,
-    ) -> (
-        Vec<(u32, &mut Apt, F)>,
-        Vec<(u32, &mut AptRemove, F)>,
-        Vec<(u32, &mut DebGet, F)>,
-        Vec<(u32, &mut CargoInstall, F)>,
-        Vec<(u32, &mut Conf, F)>,
-        Vec<(u32, &mut dyn NonBulkPiece, F)>,
-    ) {
-        let mut apt = vec![];
-        let mut apt_remove = vec![];
-        let mut deb_get = vec![];
-        let mut cargo_install = vec![];
-        let mut conf = vec![];
-        let mut non_bulk: Vec<(u32, &mut dyn NonBulkPiece, F)> = vec![];
-        for (id, piece, cb) in pieces {
-            match piece {
-                Self::Apt(p) => apt.push((id, p, cb)),
-                Self::AptRemove(p) => apt_remove.push((id, p, cb)),
-                Self::DebGet(p) => deb_get.push((id, p, cb)),
-                Self::CargoInstall(p) => cargo_install.push((id, p, cb)),
-                Self::Conf(p) => conf.push((id, p, cb)),
-                Self::Command(p) => non_bulk.push((id, p, cb)),
-                Self::File(p) => non_bulk.push((id, p, cb)),
-                Self::Manual(p) => non_bulk.push((id, p, cb)),
-                Self::Gsettings(p) => non_bulk.push((id, p, cb)),
-                Self::UvTool(p) => non_bulk.push((id, p, cb)),
-                Self::FalconfInit(p) => non_bulk.push((id, p, cb)),
-            }
-        }
-        (apt, apt_remove, deb_get, cargo_install, conf, non_bulk)
-    }
-
     pub fn from_cli(args: &add::Args) -> Result<Self> {
         Ok(match args.piece {
             None => Self::from_cli_autodetect(args)?,
             Some(piece) => Self::from_cli_known(piece, args)?,
-        })
-    }
-
-    /// The type of this piece as given to `--piece`, or `None` if it cannot be added from the cli
-    pub const fn cli_piece(&self) -> Option<cli::Piece> {
-        Some(match self {
-            Self::Apt(_) => cli::Piece::Apt,
-            Self::AptRemove(_) => cli::Piece::AptRemove,
-            Self::DebGet(_) => cli::Piece::DebGet,
-            Self::CargoInstall(_) => cli::Piece::CargoInstall,
-            Self::Conf(_) => cli::Piece::Conf,
-            Self::Command(_) => cli::Piece::Command,
-            Self::File(_) => cli::Piece::File,
-            Self::Manual(_) => cli::Piece::Manual,
-            Self::Gsettings(_) => cli::Piece::Gsettings,
-            Self::UvTool(_) => cli::Piece::UvTool,
-            Self::FalconfInit(_) => return None,
-        })
-    }
-
-    fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
-        Ok(match piece {
-            cli::Piece::Apt => Self::Apt(Apt::from_cli(args)?),
-            cli::Piece::AptRemove => Self::AptRemove(AptRemove::from_cli(args)?),
-            cli::Piece::Command => Self::Command(Command::from_cli(args)),
-            cli::Piece::File => Self::File(File::from_cli(args)?),
-            cli::Piece::Manual => Self::Manual(Manual::from_cli(args)),
-            cli::Piece::Gsettings => Self::Gsettings(Gsettings::from_cli(args)?),
-            cli::Piece::DebGet => Self::DebGet(DebGet::from_cli(args)?),
-            cli::Piece::CargoInstall => Self::CargoInstall(CargoInstall::from_cli(args)?),
-            cli::Piece::Conf => Self::Conf(Conf::from_cli(args)?),
-            cli::Piece::UvTool => Self::UvTool(UvTool::from_cli(args)?),
         })
     }
 
@@ -263,21 +232,8 @@ impl PieceEnum {
         }
         let command = command.iter().map(String::as_str).collect::<Vec<&str>>();
 
-        type Detector = fn(&[&str]) -> Result<Autodetect<PieceEnum>>;
-        let detectors: &[(cli::Piece, Detector)] = &[
-            (cli::Piece::Apt, Self::detect::<Apt>),
-            (cli::Piece::AptRemove, Self::detect::<AptRemove>),
-            (cli::Piece::DebGet, Self::detect::<DebGet>),
-            (cli::Piece::CargoInstall, Self::detect::<CargoInstall>),
-            (cli::Piece::Conf, Self::detect::<Conf>),
-            (cli::Piece::File, Self::detect::<File>),
-            (cli::Piece::Manual, Self::detect::<Manual>),
-            (cli::Piece::Gsettings, Self::detect::<Gsettings>),
-            (cli::Piece::UvTool, Self::detect::<UvTool>),
-        ];
-
         let mut unknown = None;
-        for &(target, detect) in detectors {
+        for &(target, detect) in Self::DETECTORS {
             match detect(&command)? {
                 Autodetect::Detected(piece) => {
                     info!("Using `{target}` piece instead of `command`");
@@ -294,7 +250,7 @@ impl PieceEnum {
             warn!("Unknown `{cmd}` command, using 'command' (instead of '{target}')");
         }
 
-        Ok(Self::Command(Command::from_cli(args)))
+        Ok(Self::Command(Command::from_cli(args)?))
     }
 }
 
