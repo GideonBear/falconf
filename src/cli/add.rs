@@ -81,7 +81,7 @@ pub struct Args {
     _manual: (),
 
     /// Alias for `--piece=gsettings`
-    #[arg(long="gsettings", short='g', action=SetTrue)]
+    #[arg(long="gsettings", action=SetTrue)]
     _gsettings: (),
 
     /// Alias for `--piece=deb-get`
