@@ -46,7 +46,7 @@ pub struct Args {
     /// Omitting this argument will be interpreted as a `command` piece, but it will be translated
     /// to another piece whenever possible. For example, `falconf add apt install cowsay`
     /// will result in the same piece as `falconf add --apt cowsay`.
-    #[arg(long = "piece", num_args = 1, require_equals=true, default_value_ifs=[
+    #[arg(long = "piece", short = 'p', num_args = 1, require_equals=true, default_value_ifs=[
         ("_command", "true", "command"),
         ("_apt", "true", "apt"),
         ("_apt_remove", "true", "apt-remove"),
