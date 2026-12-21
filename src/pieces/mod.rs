@@ -19,6 +19,7 @@ use itertools::Itertools as _;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
+use std::iter;
 use std::path::Path;
 
 pub mod apt;
@@ -31,6 +32,15 @@ pub mod file;
 pub mod gsettings;
 pub mod manual;
 pub mod uv_tool;
+
+fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
+    let Some((&program, args)) = command.split_first() else {
+        return command.to_vec();
+    };
+    iter::once(program)
+        .chain(args.iter().copied().filter(|word| !ignored.contains(word)))
+        .collect()
+}
 
 macro_rules! unknown {
     ($command:expr, $target:expr, $args:expr) => {{
@@ -307,71 +317,65 @@ impl PieceEnum {
         if command.len() == 1 {
             command = shell_words::split(&command[0])?;
         }
-        Ok(
-            match command
-                .iter()
-                .map(String::as_str)
-                .collect::<Vec<&str>>()
-                .as_slice()
-            {
-                // TODO(test): test
-                ["apt", "install", package]
-                | ["apt", "install", package, "-y"]
-                | ["apt", "install", "-y", package]
-                | ["apt", "-y", "install", package] => {
-                    info!("Using `apt` piece instead of `command`");
-                    Self::Bulk(BulkPieceEnum::Apt(Apt::from_cli_autodetected(
-                        args,
-                        package.to_string(),
-                    )))
-                }
-                ["apt", ..] => unknown!("apt", "apt", args),
-                ["ln", ..] => unknown!("ln", "file", args),
-                [path] if Path::new(path).exists() => {
-                    return Err(eyre!(
-                        "Refusing to add command piece which is also a valid path. \
+        let command = command.iter().map(String::as_str).collect::<Vec<&str>>();
+
+        if let ["apt", "install", package] = without_flags(&command, &["-y", "--yes"]).as_slice()
+            && !package.starts_with('-')
+        {
+            info!("Using `apt` piece instead of `command`");
+            return Ok(Self::Bulk(BulkPieceEnum::Apt(Apt::from_cli_autodetected(
+                args,
+                package.to_string(),
+            ))));
+        }
+        if let ["cargo", "install" | "binstall", crate_] =
+            without_flags(&command, &["-y", "--no-confirm"]).as_slice()
+            && !crate_.starts_with('-')
+        {
+            info!("Using `cargo-install` piece instead of `command`");
+            return Ok(Self::Bulk(BulkPieceEnum::CargoInstall(
+                CargoInstall::from_cli_autodetected(args, crate_.to_string()),
+            )));
+        }
+        Ok(match command.as_slice() {
+            ["apt", ..] => unknown!("apt", "apt", args),
+            ["ln", ..] => unknown!("ln", "file", args),
+            [path] if Path::new(path).exists() => {
+                return Err(eyre!(
+                    "Refusing to add command piece which is also a valid path. \
                         Please use -f if you meant to add a file, or -c to explicitly add a command."
-                    ));
-                }
-                ["gsettings", "set", schema, key, value] => {
-                    info!("Using `gsettings` piece instead of `command`");
-                    Self::NonBulk(NonBulkPieceEnum::Gsettings(Gsettings::new(
-                        schema.to_string(),
-                        key.to_string(),
-                        value.to_string(),
-                    )?))
-                }
-                ["gsettings", ..] => unknown!("gsettings", "gsettings", args),
-                ["deb-get", "install", package] => {
-                    info!("Using `deb-get` piece instead of `command`");
-                    Self::Bulk(BulkPieceEnum::DebGet(DebGet::from_cli_autodetected(
-                        args,
-                        package.to_string(),
-                    )))
-                }
-                ["deb-get", ..] => unknown!("deb-get", "deb-get", args),
-                ["cargo", "install" | "binstall", crate_]
-                | ["cargo", "install" | "binstall", "-y", crate_]
-                | ["cargo", "install" | "binstall", crate_, "-y"] => {
-                    info!("Using `cargo-install` piece instead of `command`");
-                    Self::Bulk(BulkPieceEnum::CargoInstall(
-                        CargoInstall::from_cli_autodetected(args, crate_.to_string()),
-                    ))
-                }
-                ["cargo", "install", ..] => unknown!("cargo install", "cargo-install", args),
-                ["cargo", "binstall", ..] => unknown!("cargo binstall", "cargo-install", args),
-                ["uv", "tool", "install", package, extra @ ..] if !package.starts_with('-') => {
-                    info!("Using `uv-tool` piece instead of `command`");
-                    Self::NonBulk(NonBulkPieceEnum::UvTool(UvTool::from_cli_autodetected(
-                        args,
-                        package.to_string(),
-                        extra.iter().map(|&s| s.to_owned()).collect(),
-                    )))
-                }
-                ["uv", "tool", "install", ..] => unknown!("uv tool install", "uv-tool", args),
-                _ => Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(args))),
-            },
-        )
+                ));
+            }
+            ["gsettings", "set", schema, key, value] => {
+                info!("Using `gsettings` piece instead of `command`");
+                Self::NonBulk(NonBulkPieceEnum::Gsettings(Gsettings::new(
+                    schema.to_string(),
+                    key.to_string(),
+                    value.to_string(),
+                )?))
+            }
+            ["gsettings", ..] => unknown!("gsettings", "gsettings", args),
+            ["deb-get", "install", package] => {
+                info!("Using `deb-get` piece instead of `command`");
+                Self::Bulk(BulkPieceEnum::DebGet(DebGet::from_cli_autodetected(
+                    args,
+                    package.to_string(),
+                )))
+            }
+            ["deb-get", ..] => unknown!("deb-get", "deb-get", args),
+            ["cargo", "install", ..] => unknown!("cargo install", "cargo-install", args),
+            ["cargo", "binstall", ..] => unknown!("cargo binstall", "cargo-install", args),
+            ["uv", "tool", "install", package, extra @ ..] if !package.starts_with('-') => {
+                info!("Using `uv-tool` piece instead of `command`");
+                Self::NonBulk(NonBulkPieceEnum::UvTool(UvTool::from_cli_autodetected(
+                    args,
+                    package.to_string(),
+                    extra.iter().map(|&s| s.to_owned()).collect(),
+                )))
+            }
+            ["uv", "tool", "install", ..] => unknown!("uv tool install", "uv-tool", args),
+            _ => Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(args))),
+        })
     }
 
     pub fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
@@ -450,6 +454,43 @@ mod tests {
         );
         let piece = PieceEnum::from_cli(&args)?;
         assert!(matches!(piece, PieceEnum::Bulk(BulkPieceEnum::Apt(_))));
+
+        Ok(())
+    }
+    #[test]
+    fn test_from_cli_autodetect_ignores_flags() -> Result<()> {
+        for value in [
+            "apt install -y rolldice",
+            "apt -y install rolldice",
+            "apt install rolldice --yes",
+        ] {
+            let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
+            let piece = PieceEnum::from_cli(&args)?;
+            assert!(matches!(piece, PieceEnum::Bulk(BulkPieceEnum::Apt(_))));
+            assert_eq!(piece.to_string(), "apt install rolldice");
+        }
+
+        for value in ["cargo install -y ripgrep", "cargo binstall ripgrep -y"] {
+            let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
+            let piece = PieceEnum::from_cli(&args)?;
+            assert!(matches!(
+                piece,
+                PieceEnum::Bulk(BulkPieceEnum::CargoInstall(_))
+            ));
+        }
+
+        for value in [
+            "apt install --no-install-recommends rolldice",
+            "apt install rolldice cowsay",
+            "cargo install --locked ripgrep",
+        ] {
+            let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
+            let piece = PieceEnum::from_cli(&args)?;
+            assert!(matches!(
+                piece,
+                PieceEnum::NonBulk(NonBulkPieceEnum::Command(_))
+            ));
+        }
 
         Ok(())
     }
