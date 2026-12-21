@@ -3,7 +3,7 @@ use crate::execution_context::ExecutionContext;
 use crate::group::Group;
 use crate::machine::{Machine, MachineData};
 use crate::piece::Piece as _;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
+use crate::pieces::PieceEnum;
 use crate::utils::print_id;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -221,7 +221,7 @@ impl FullPiece {
     pub fn print(&self, id: u32, machines: &IndexMap<Machine, MachineData>) -> String {
         let id_prefix = print_id(id);
 
-        let undo_suffix = if let PieceEnum::NonBulk(NonBulkPieceEnum::Command(piece)) = &self.piece
+        let undo_suffix = if let PieceEnum::Command(piece) = &self.piece
             && let Some(undo_command) = &piece.undo_command
         {
             format!(" (undo: {undo_command})")
@@ -296,7 +296,7 @@ impl FullPiece {
 
     /// If this is a file piece, get the filename relative to the file dir
     pub fn file(&self) -> Option<&Path> {
-        if let PieceEnum::NonBulk(NonBulkPieceEnum::File(file)) = &self.piece {
+        if let PieceEnum::File(file) = &self.piece {
             Some(file.relative_location())
         } else {
             None

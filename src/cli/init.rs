@@ -28,8 +28,8 @@ pub mod tests {
     use super::*;
     use crate::full_piece::FullPiece;
     use crate::group::Group;
+    use crate::pieces::PieceEnum;
     use crate::pieces::falconf_init::FalconfInit;
-    use crate::pieces::{NonBulkPieceEnum, PieceEnum};
     use crate::testing::{TempDirSub, TestEnv, TestRemote};
     use log::debug;
     use std::collections::BTreeSet;
@@ -78,7 +78,7 @@ pub mod tests {
             let pieces = installation.repo().data().pieces();
             assert_eq!(pieces.len(), 1);
             let mut expected = FullPiece::new(
-                PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(FalconfInit::new(address))),
+                PieceEnum::FalconfInit(FalconfInit::new(address)),
                 None,
                 Group::All,
                 BTreeSet::new(),

@@ -4,8 +4,8 @@ use crate::execution_context::ExecutionContext;
 use crate::full_piece::FullPiece;
 use crate::group::Group;
 use crate::machine::{Machine, MachineData};
+use crate::pieces::PieceEnum;
 use crate::pieces::falconf_init::FalconfInit;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
 use crate::repo::Repo;
 use color_eyre::Result;
 use color_eyre::eyre::{WrapErr as _, eyre};
@@ -82,9 +82,7 @@ impl Installation {
                 top_level_args,
                 vec![(
                     FullPiece::new(
-                        PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(FalconfInit::new(
-                            args.remote.to_string(),
-                        ))),
+                        PieceEnum::FalconfInit(FalconfInit::new(args.remote.to_string())),
                         None,
                         Group::All,
                         BTreeSet::new(),
@@ -97,12 +95,7 @@ impl Installation {
 
             let mut falconf_inits: Vec<_> = pieces
                 .iter_mut()
-                .filter(|(_id, piece)| {
-                    matches!(
-                        piece.piece,
-                        PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(_))
-                    )
-                })
+                .filter(|(_id, piece)| matches!(piece.piece, PieceEnum::FalconfInit(_)))
                 .collect();
             let (_id, falconf_init) = match falconf_inits.as_mut_slice() {
                 [piece] => piece,

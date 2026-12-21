@@ -37,7 +37,6 @@ pub trait Autodetectable: Sized {
 }
 
 /// A single piece of configuration (non-bulk)
-#[enum_dispatch]
 pub trait NonBulkPiece: Piece {
     /// Execute a single piece.
     fn execute(&mut self, ctx: &ExecutionContext) -> Result<()>;

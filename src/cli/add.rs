@@ -2,7 +2,7 @@ use crate::cli::{TopLevelArgs, complete};
 use crate::execution_context::ExecutionContext;
 use crate::full_piece::FullPiece;
 use crate::installation::Installation;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
+use crate::pieces::PieceEnum;
 use clap::ArgAction::SetTrue;
 use clap::{ValueEnum, ValueHint};
 use clap_complete::ArgValueCandidates;
@@ -137,12 +137,7 @@ pub fn add(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
         ));
     }
 
-    if args.undo.is_some()
-        && !matches!(
-            piece.piece,
-            PieceEnum::NonBulk(NonBulkPieceEnum::Command(_))
-        )
-    {
+    if args.undo.is_some() && !matches!(piece.piece, PieceEnum::Command(_)) {
         return Err(eyre!(
             "`--undo` only makes sense with a command piece. Autodetected pieces supply their own undo."
         ));

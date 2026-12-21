@@ -1,7 +1,7 @@
 use crate::cli::TopLevelArgs;
 use crate::execution_context::ExecutionContext;
 use crate::installation::Installation;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
+use crate::pieces::PieceEnum;
 use crate::utils::print_id_raw;
 use color_eyre::Result;
 use itertools::Itertools;
@@ -39,7 +39,7 @@ pub fn seed<W: Write>(top_level_args: TopLevelArgs, _args: Args, writer: &mut W)
             to_done.push(id);
         }
 
-        if let PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(_)) = piece.piece {
+        if let PieceEnum::FalconfInit(_) = piece.piece {
             break;
         }
     }

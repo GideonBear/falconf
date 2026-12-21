@@ -131,14 +131,12 @@ pub fn to_file<T: Serialize>(data: &T, path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pieces::PieceEnum;
     use crate::pieces::falconf_init::FalconfInit;
-    use crate::pieces::{NonBulkPieceEnum, PieceEnum};
     use std::collections::BTreeSet;
 
     fn with_piece(mut data: Data, group: Group) -> Data {
-        let piece = PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(FalconfInit::new(
-            "remote".to_string(),
-        )));
+        let piece = PieceEnum::FalconfInit(FalconfInit::new("remote".to_string()));
         data.pieces
             .insert(1, FullPiece::new(piece, None, group, BTreeSet::new()));
         data

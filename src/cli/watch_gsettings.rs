@@ -4,8 +4,8 @@ use crate::full_piece::FullPiece;
 use crate::group::Group;
 use crate::installation::Installation;
 use crate::logging::CommandExt;
+use crate::pieces::PieceEnum;
 use crate::pieces::gsettings::Gsettings;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
 use crate::utils::{confirm, press_enter};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -101,8 +101,8 @@ pub fn watch_gsettings(top_level_args: TopLevelArgs, _args: Args) -> Result<()> 
             .map(|((schema, key), old_value, new_value)| {
                 (
                     FullPiece::new(
-                        PieceEnum::NonBulk(NonBulkPieceEnum::Gsettings(
-                            Gsettings::new_with_original(schema, key, new_value, old_value),
+                        PieceEnum::Gsettings(Gsettings::new_with_original(
+                            schema, key, new_value, old_value,
                         )),
                         None,
                         Group::All,

@@ -43,32 +43,18 @@ fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
         .collect()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Display)]
-#[cfg_attr(test, derive(PartialEq))]
-#[serde(untagged)]
-#[enum_dispatch(Piece)]
-pub enum PieceEnum {
-    Bulk(BulkPieceEnum),
-    NonBulk(NonBulkPieceEnum),
-}
-
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
 #[enum_dispatch(Piece)]
-pub enum BulkPieceEnum {
+pub enum PieceEnum {
+    // Bulk pieces
     Apt(Apt),
     AptRemove(AptRemove),
     DebGet(DebGet),
     CargoInstall(CargoInstall),
     Conf(Conf),
-}
-
-#[non_exhaustive]
-#[derive(Debug, Clone, Serialize, Deserialize, Display)]
-#[cfg_attr(test, derive(PartialEq))]
-#[enum_dispatch(Piece, NonBulkPiece)]
-pub enum NonBulkPieceEnum {
+    // Non-bulk pieces
     Command(Command),
     File(File),
     Manual(Manual),
@@ -170,7 +156,7 @@ impl PieceEnum {
 
     fn run_multiple_non_bulk<F: FnMut()>(
         action: Action,
-        pieces: Vec<(u32, &mut NonBulkPieceEnum, F)>,
+        pieces: Vec<(u32, &mut dyn NonBulkPiece, F)>,
         ctx: &ExecutionContext,
     ) -> Result<()> {
         let verb = action.verb();
@@ -198,22 +184,27 @@ impl PieceEnum {
         Vec<(u32, &mut DebGet, F)>,
         Vec<(u32, &mut CargoInstall, F)>,
         Vec<(u32, &mut Conf, F)>,
-        Vec<(u32, &mut NonBulkPieceEnum, F)>,
+        Vec<(u32, &mut dyn NonBulkPiece, F)>,
     ) {
         let mut apt = vec![];
         let mut apt_remove = vec![];
         let mut deb_get = vec![];
         let mut cargo_install = vec![];
         let mut conf = vec![];
-        let mut non_bulk = vec![];
+        let mut non_bulk: Vec<(u32, &mut dyn NonBulkPiece, F)> = vec![];
         for (id, piece, cb) in pieces {
             match piece {
-                Self::Bulk(BulkPieceEnum::Apt(p)) => apt.push((id, p, cb)),
-                Self::Bulk(BulkPieceEnum::AptRemove(p)) => apt_remove.push((id, p, cb)),
-                Self::Bulk(BulkPieceEnum::DebGet(p)) => deb_get.push((id, p, cb)),
-                Self::Bulk(BulkPieceEnum::CargoInstall(p)) => cargo_install.push((id, p, cb)),
-                Self::Bulk(BulkPieceEnum::Conf(p)) => conf.push((id, p, cb)),
-                Self::NonBulk(piece) => non_bulk.push((id, piece, cb)),
+                Self::Apt(p) => apt.push((id, p, cb)),
+                Self::AptRemove(p) => apt_remove.push((id, p, cb)),
+                Self::DebGet(p) => deb_get.push((id, p, cb)),
+                Self::CargoInstall(p) => cargo_install.push((id, p, cb)),
+                Self::Conf(p) => conf.push((id, p, cb)),
+                Self::Command(p) => non_bulk.push((id, p, cb)),
+                Self::File(p) => non_bulk.push((id, p, cb)),
+                Self::Manual(p) => non_bulk.push((id, p, cb)),
+                Self::Gsettings(p) => non_bulk.push((id, p, cb)),
+                Self::UvTool(p) => non_bulk.push((id, p, cb)),
+                Self::FalconfInit(p) => non_bulk.push((id, p, cb)),
             }
         }
         (apt, apt_remove, deb_get, cargo_install, conf, non_bulk)
@@ -229,49 +220,37 @@ impl PieceEnum {
     /// The type of this piece as given to `--piece`, or `None` if it cannot be added from the cli
     pub const fn cli_piece(&self) -> Option<cli::Piece> {
         Some(match self {
-            Self::Bulk(BulkPieceEnum::Apt(_)) => cli::Piece::Apt,
-            Self::Bulk(BulkPieceEnum::AptRemove(_)) => cli::Piece::AptRemove,
-            Self::Bulk(BulkPieceEnum::DebGet(_)) => cli::Piece::DebGet,
-            Self::Bulk(BulkPieceEnum::CargoInstall(_)) => cli::Piece::CargoInstall,
-            Self::Bulk(BulkPieceEnum::Conf(_)) => cli::Piece::Conf,
-            Self::NonBulk(NonBulkPieceEnum::Command(_)) => cli::Piece::Command,
-            Self::NonBulk(NonBulkPieceEnum::File(_)) => cli::Piece::File,
-            Self::NonBulk(NonBulkPieceEnum::Manual(_)) => cli::Piece::Manual,
-            Self::NonBulk(NonBulkPieceEnum::Gsettings(_)) => cli::Piece::Gsettings,
-            Self::NonBulk(NonBulkPieceEnum::UvTool(_)) => cli::Piece::UvTool,
-            Self::NonBulk(NonBulkPieceEnum::FalconfInit(_)) => return None,
+            Self::Apt(_) => cli::Piece::Apt,
+            Self::AptRemove(_) => cli::Piece::AptRemove,
+            Self::DebGet(_) => cli::Piece::DebGet,
+            Self::CargoInstall(_) => cli::Piece::CargoInstall,
+            Self::Conf(_) => cli::Piece::Conf,
+            Self::Command(_) => cli::Piece::Command,
+            Self::File(_) => cli::Piece::File,
+            Self::Manual(_) => cli::Piece::Manual,
+            Self::Gsettings(_) => cli::Piece::Gsettings,
+            Self::UvTool(_) => cli::Piece::UvTool,
+            Self::FalconfInit(_) => return None,
         })
     }
 
     fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
         Ok(match piece {
-            cli::Piece::Apt => Self::Bulk(BulkPieceEnum::Apt(Apt::from_cli(args)?)),
-            cli::Piece::AptRemove => {
-                Self::Bulk(BulkPieceEnum::AptRemove(AptRemove::from_cli(args)?))
-            }
-            cli::Piece::Command => {
-                Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(args)))
-            }
-            cli::Piece::File => Self::NonBulk(NonBulkPieceEnum::File(File::from_cli(args)?)),
-            cli::Piece::Manual => Self::NonBulk(NonBulkPieceEnum::Manual(Manual::from_cli(args))),
-            cli::Piece::Gsettings => {
-                Self::NonBulk(NonBulkPieceEnum::Gsettings(Gsettings::from_cli(args)?))
-            }
-            cli::Piece::DebGet => Self::Bulk(BulkPieceEnum::DebGet(DebGet::from_cli(args)?)),
-            cli::Piece::CargoInstall => {
-                Self::Bulk(BulkPieceEnum::CargoInstall(CargoInstall::from_cli(args)?))
-            }
-            cli::Piece::Conf => Self::Bulk(BulkPieceEnum::Conf(Conf::from_cli(args)?)),
-            cli::Piece::UvTool => Self::NonBulk(NonBulkPieceEnum::UvTool(UvTool::from_cli(args)?)),
+            cli::Piece::Apt => Self::Apt(Apt::from_cli(args)?),
+            cli::Piece::AptRemove => Self::AptRemove(AptRemove::from_cli(args)?),
+            cli::Piece::Command => Self::Command(Command::from_cli(args)),
+            cli::Piece::File => Self::File(File::from_cli(args)?),
+            cli::Piece::Manual => Self::Manual(Manual::from_cli(args)),
+            cli::Piece::Gsettings => Self::Gsettings(Gsettings::from_cli(args)?),
+            cli::Piece::DebGet => Self::DebGet(DebGet::from_cli(args)?),
+            cli::Piece::CargoInstall => Self::CargoInstall(CargoInstall::from_cli(args)?),
+            cli::Piece::Conf => Self::Conf(Conf::from_cli(args)?),
+            cli::Piece::UvTool => Self::UvTool(UvTool::from_cli(args)?),
         })
     }
 
-    fn detect<P, E>(command: &[&str]) -> Result<Autodetect<Self>>
-    where
-        P: Autodetectable + Into<E>,
-        E: Into<Self>,
-    {
-        Ok(P::autodetect(command)?.map(|piece| piece.into().into()))
+    fn detect<P: Autodetectable + Into<Self>>(command: &[&str]) -> Result<Autodetect<Self>> {
+        Ok(P::autodetect(command)?.map(Into::into))
     }
 
     fn from_cli_autodetect(args: &add::Args) -> Result<Self> {
@@ -286,24 +265,15 @@ impl PieceEnum {
 
         type Detector = fn(&[&str]) -> Result<Autodetect<PieceEnum>>;
         let detectors: &[(cli::Piece, Detector)] = &[
-            (cli::Piece::Apt, Self::detect::<Apt, BulkPieceEnum>),
-            (
-                cli::Piece::AptRemove,
-                Self::detect::<AptRemove, BulkPieceEnum>,
-            ),
-            (cli::Piece::DebGet, Self::detect::<DebGet, BulkPieceEnum>),
-            (
-                cli::Piece::CargoInstall,
-                Self::detect::<CargoInstall, BulkPieceEnum>,
-            ),
-            (cli::Piece::Conf, Self::detect::<Conf, BulkPieceEnum>),
-            (cli::Piece::File, Self::detect::<File, NonBulkPieceEnum>),
-            (cli::Piece::Manual, Self::detect::<Manual, NonBulkPieceEnum>),
-            (
-                cli::Piece::Gsettings,
-                Self::detect::<Gsettings, NonBulkPieceEnum>,
-            ),
-            (cli::Piece::UvTool, Self::detect::<UvTool, NonBulkPieceEnum>),
+            (cli::Piece::Apt, Self::detect::<Apt>),
+            (cli::Piece::AptRemove, Self::detect::<AptRemove>),
+            (cli::Piece::DebGet, Self::detect::<DebGet>),
+            (cli::Piece::CargoInstall, Self::detect::<CargoInstall>),
+            (cli::Piece::Conf, Self::detect::<Conf>),
+            (cli::Piece::File, Self::detect::<File>),
+            (cli::Piece::Manual, Self::detect::<Manual>),
+            (cli::Piece::Gsettings, Self::detect::<Gsettings>),
+            (cli::Piece::UvTool, Self::detect::<UvTool>),
         ];
 
         let mut unknown = None;
@@ -324,9 +294,7 @@ impl PieceEnum {
             warn!("Unknown `{cmd}` command, using 'command' (instead of '{target}')");
         }
 
-        Ok(Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(
-            args,
-        ))))
+        Ok(Self::Command(Command::from_cli(args)))
     }
 }
 
@@ -349,7 +317,7 @@ mod tests {
             vec![],
         );
         let piece = PieceEnum::from_cli(&args)?;
-        assert!(matches!(piece, PieceEnum::Bulk(BulkPieceEnum::Apt(_))));
+        assert!(matches!(piece, PieceEnum::Apt(_)));
 
         Ok(())
     }
@@ -364,7 +332,7 @@ mod tests {
             vec![],
         );
         let piece = PieceEnum::from_cli(&args)?;
-        assert!(matches!(piece, PieceEnum::Bulk(BulkPieceEnum::Apt(_))));
+        assert!(matches!(piece, PieceEnum::Apt(_)));
 
         Ok(())
     }
@@ -377,17 +345,14 @@ mod tests {
         ] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
             let piece = PieceEnum::from_cli(&args)?;
-            assert!(matches!(piece, PieceEnum::Bulk(BulkPieceEnum::Apt(_))));
+            assert!(matches!(piece, PieceEnum::Apt(_)));
             assert_eq!(piece.to_string(), "apt install rolldice");
         }
 
         for value in ["cargo install -y ripgrep", "cargo binstall ripgrep -y"] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
             let piece = PieceEnum::from_cli(&args)?;
-            assert!(matches!(
-                piece,
-                PieceEnum::Bulk(BulkPieceEnum::CargoInstall(_))
-            ));
+            assert!(matches!(piece, PieceEnum::CargoInstall(_)));
         }
 
         for value in [
@@ -397,10 +362,7 @@ mod tests {
         ] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
             let piece = PieceEnum::from_cli(&args)?;
-            assert!(matches!(
-                piece,
-                PieceEnum::NonBulk(NonBulkPieceEnum::Command(_))
-            ));
+            assert!(matches!(piece, PieceEnum::Command(_)));
         }
 
         Ok(())
@@ -416,10 +378,7 @@ mod tests {
             vec![],
         );
         let piece = PieceEnum::from_cli(&args)?;
-        assert!(matches!(
-            piece,
-            PieceEnum::Bulk(BulkPieceEnum::AptRemove(_))
-        ));
+        assert!(matches!(piece, PieceEnum::AptRemove(_)));
         assert_eq!(piece.to_string(), "apt remove --autoremove vlc");
 
         let args = add_args_util(
@@ -429,10 +388,7 @@ mod tests {
             None,
             vec![],
         );
-        assert!(matches!(
-            PieceEnum::from_cli(&args)?,
-            PieceEnum::Bulk(BulkPieceEnum::DebGet(_))
-        ));
+        assert!(matches!(PieceEnum::from_cli(&args)?, PieceEnum::DebGet(_)));
 
         let args = add_args_util(
             None,
@@ -442,17 +398,11 @@ mod tests {
             vec![],
         );
         let piece = PieceEnum::from_cli(&args)?;
-        assert!(matches!(
-            piece,
-            PieceEnum::NonBulk(NonBulkPieceEnum::UvTool(_))
-        ));
+        assert!(matches!(piece, PieceEnum::UvTool(_)));
         assert_eq!(piece.to_string(), "uv tool install ruff --with foo");
 
         let args = add_args_util(None, vec!["ln -s a b".to_string()], None, None, vec![]);
-        assert!(matches!(
-            PieceEnum::from_cli(&args)?,
-            PieceEnum::NonBulk(NonBulkPieceEnum::Command(_))
-        ));
+        assert!(matches!(PieceEnum::from_cli(&args)?, PieceEnum::Command(_)));
 
         let args = add_args_util(None, vec!["/".to_string()], None, None, vec![]);
         assert!(PieceEnum::from_cli(&args).is_err());

@@ -81,10 +81,10 @@ pub mod tests {
     use crate::cli::{PieceRef, add, edit, machines};
     use crate::full_piece::FullPiece;
     use crate::group::Group;
+    use crate::pieces::PieceEnum;
     use crate::pieces::conf::Conf;
     use crate::pieces::falconf_init::FalconfInit;
     use crate::pieces::gsettings::Gsettings;
-    use crate::pieces::{BulkPieceEnum, NonBulkPieceEnum, PieceEnum};
     use crate::testing::TestEnv;
     use color_eyre::Result;
     use log::debug;
@@ -149,12 +149,12 @@ pub mod tests {
                 &TopLevelArgs::new_testing(f.to_path_buf(), true),
                 vec![(
                     FullPiece::new(
-                        PieceEnum::NonBulk(NonBulkPieceEnum::Gsettings(Gsettings::new_with_original(
+                        PieceEnum::Gsettings(Gsettings::new_with_original(
                             "org.gnome.desktop.interface".to_string(),
                             "cursor-theme".to_string(),
                             "blah".to_string(),
                             "old".to_string(),
-                        ))),
+                        )),
                         None,
                         Group::All,
                         BTreeSet::new(),
@@ -179,13 +179,13 @@ pub mod tests {
                 &TopLevelArgs::new_testing(f.to_path_buf(), true),
                 vec![(
                     FullPiece::new(
-                        PieceEnum::Bulk(BulkPieceEnum::Conf(Conf::new_with_original(
+                        PieceEnum::Conf(Conf::new_with_original(
                             "/etc/something.conf".parse()?,
                             "Section".to_string(),
                             "cursor-theme".to_string(),
                             "blah".to_string(),
                             None,
-                        ))),
+                        )),
                         None,
                         Group::All,
                         BTreeSet::new(),
@@ -200,8 +200,8 @@ pub mod tests {
                 &TopLevelArgs::new_testing(f.to_path_buf(), true),
                 vec![(
                     FullPiece::new(
-                        PieceEnum::NonBulk(NonBulkPieceEnum::FalconfInit(FalconfInit::new(
-                            String::from("https://github.com/user/repo"),
+                        PieceEnum::FalconfInit(FalconfInit::new(String::from(
+                            "https://github.com/user/repo",
                         ))),
                         None,
                         Group::All,

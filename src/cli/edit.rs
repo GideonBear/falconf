@@ -3,7 +3,7 @@ use crate::cli::{PieceRef, complete};
 use crate::full_piece::FullPiece;
 use crate::group::Group;
 use crate::installation::Installation;
-use crate::pieces::{NonBulkPieceEnum, PieceEnum};
+use crate::pieces::PieceEnum;
 use clap::ArgAction::SetTrue;
 use clap_complete::ArgValueCandidates;
 use color_eyre::Result;
@@ -142,11 +142,11 @@ pub fn edit(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
         }))
     }
     if let Some(undo) = args.undo.take() {
-        if let PieceEnum::NonBulk(NonBulkPieceEnum::Command(_)) = &piece.piece {
+        if let PieceEnum::Command(_) = &piece.piece {
             operations.push(Box::new(move |pieces| {
                 #[expect(clippy::missing_panics_doc, reason = "Checked above")]
                 let piece = pieces.get_mut(&id).unwrap();
-                let PieceEnum::NonBulk(NonBulkPieceEnum::Command(piece)) = &mut piece.piece else {
+                let PieceEnum::Command(piece) = &mut piece.piece else {
                     unreachable!();
                 };
                 if let Some(existing_undo) = &piece.undo_command {
@@ -161,14 +161,14 @@ pub fn edit(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
         }
     }
     if args.remove_undo {
-        if let PieceEnum::NonBulk(NonBulkPieceEnum::Command(piece)) = &piece.piece {
+        if let PieceEnum::Command(piece) = &piece.piece {
             if piece.undo_command.is_none() {
                 return Err(eyre!("No undo to remove"));
             }
             operations.push(Box::new(move |pieces| {
                 #[expect(clippy::missing_panics_doc, reason = "Checked above")]
                 let piece = pieces.get_mut(&id).unwrap();
-                let PieceEnum::NonBulk(NonBulkPieceEnum::Command(piece)) = &mut piece.piece else {
+                let PieceEnum::Command(piece) = &mut piece.piece else {
                     unreachable!();
                 };
                 piece.undo_command = None;

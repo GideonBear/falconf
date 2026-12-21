@@ -3,8 +3,8 @@ use crate::cli::add::add_internal;
 use crate::full_piece::FullPiece;
 use crate::group::Group;
 use crate::installation::Installation;
+use crate::pieces::PieceEnum;
 use crate::pieces::conf::Conf;
-use crate::pieces::{BulkPieceEnum, PieceEnum};
 use crate::utils::{confirm, press_enter};
 use color_eyre::eyre::{Context, eyre};
 use color_eyre::{Report, Result};
@@ -100,13 +100,13 @@ pub fn watch_conf(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
             .map(|((section, key), old_value, new_value)| {
                 (
                     FullPiece::new(
-                        PieceEnum::Bulk(BulkPieceEnum::Conf(Conf::new_with_original(
+                        PieceEnum::Conf(Conf::new_with_original(
                             args.path.clone(),
                             section,
                             key,
                             new_value,
                             old_value,
-                        ))),
+                        )),
                         None,
                         Group::All,
                         BTreeSet::new(),
