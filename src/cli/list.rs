@@ -1,6 +1,7 @@
 use crate::cli::machines::MachineRef;
 use crate::cli::{TopLevelArgs, add, complete};
 use crate::execution_context::ExecutionContext;
+use crate::group::Group;
 use crate::installation::Installation;
 use crate::utils::print_id_raw;
 use clap_complete::ArgValueCandidates;
@@ -25,6 +26,11 @@ pub struct Args {
     /// Only show pieces of this type. When given multiple times, show pieces of any of them.
     #[arg(long)]
     piece: Vec<add::Piece>,
+
+    /// Only show pieces whose group is exactly this group or machine (`all` and `none` included). When given
+    /// multiple times, show pieces with any of them.
+    #[arg(long, add = ArgValueCandidates::new(complete::piece_groups))]
+    group: Vec<String>,
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -41,6 +47,11 @@ pub fn list<W: Write>(
     let machines = data.machines();
 
     let labels = BTreeSet::from_iter(args.label);
+    let groups: Vec<Group> = args
+        .group
+        .iter()
+        .map(|group| Group::parse(group, machines))
+        .collect();
     for (&id, piece) in pieces {
         if let Some(for_) = &args.for_ {
             let (machine, machine_data) = for_.resolve(machines, &ctx)?;
@@ -57,6 +68,9 @@ pub fn list<W: Write>(
                 .cli_piece()
                 .is_some_and(|kind| args.piece.contains(&kind))
         {
+            continue;
+        }
+        if !groups.is_empty() && !groups.contains(&piece.group) {
             continue;
         }
 
@@ -252,6 +266,7 @@ pub mod tests {
                 ids: false,
                 label: vec![],
                 piece: vec![],
+                group: vec![],
             };
             let mut writer = vec![];
 
@@ -332,6 +347,7 @@ pub mod tests {
             ids: true,
             label: label.iter().map(|&l| l.to_owned()).collect(),
             piece: vec![],
+            group: vec![],
         };
         let mut writer = vec![];
         list(
@@ -389,6 +405,7 @@ pub mod tests {
             ids: true,
             label: vec![],
             piece: piece.to_vec(),
+            group: vec![],
         };
         let mut writer = vec![];
         list(
@@ -416,6 +433,62 @@ pub mod tests {
                 3
             );
             assert_eq!(count_with_pieces(f, &[add::Piece::Conf])?, 0);
+
+            Ok(())
+        })
+    }
+
+    fn count_with_groups(f: &Path, group: &[&str]) -> Result<usize> {
+        let args = Args {
+            for_: None,
+            ids: true,
+            label: vec![],
+            piece: vec![],
+            group: group.iter().map(|&g| g.to_owned()).collect(),
+        };
+        let mut writer = vec![];
+        list(
+            TopLevelArgs::new_testing(f.to_path_buf(), true),
+            args,
+            &mut writer,
+        )?;
+        Ok(String::from_utf8(writer)?.lines().count())
+    }
+
+    #[test]
+    fn test_list_group() -> Result<()> {
+        let mut env = TestEnv::new(1)?;
+
+        env.with(0, |f| {
+            add_util(f, add::Piece::Apt, vec![String::from("a")])?;
+            add_util(f, add::Piece::Apt, vec![String::from("b")])?;
+            undo_util(f, PieceRef::Last)?;
+            add_util_group(
+                f,
+                add::Piece::Apt,
+                vec![String::from("c")],
+                "machine_0".to_string(),
+            )?;
+            machines::edit::edit(
+                TopLevelArgs::new_testing(f.to_path_buf(), true),
+                machines::edit::Args::new_testing(MachineRef::This, "some_group".to_string()),
+            )?;
+            add_util_group(
+                f,
+                add::Piece::Apt,
+                vec![String::from("d")],
+                "some_group".to_string(),
+            )?;
+
+            assert_eq!(count_with_groups(f, &[])?, 5);
+            // Including the falconf init piece
+            assert_eq!(count_with_groups(f, &["all"])?, 2);
+            assert_eq!(count_with_groups(f, &["none"])?, 1);
+            assert_eq!(count_with_groups(f, &["machine_0"])?, 1);
+            assert_eq!(count_with_groups(f, &["some_group"])?, 1);
+            assert_eq!(count_with_groups(f, &["none", "some_group"])?, 2);
+            // A group without machines isn't an error
+            assert_eq!(count_with_groups(f, &["other_group"])?, 0);
 
             Ok(())
         })

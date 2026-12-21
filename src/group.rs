@@ -4,8 +4,7 @@ use color_eyre::eyre::eyre;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(test, derive(PartialEq))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum Group {
     All,
     None,
@@ -14,23 +13,28 @@ pub enum Group {
 }
 
 impl Group {
-    pub fn parse_for_piece(s: &str, machines: &IndexMap<Machine, MachineData>) -> Result<Self> {
+    /// Parses a group, without checking that a custom group has machines
+    pub fn parse(s: &str, machines: &IndexMap<Machine, MachineData>) -> Self {
         match s {
-            "all" => Ok(Self::All),
-            "none" => Ok(Self::None),
+            "all" => Self::All,
+            "none" => Self::None,
             machine_name if let Some(&machine) = machines_by_name(machines).get(machine_name) => {
-                Ok(Self::Machine(machine))
+                Self::Machine(machine)
             }
-            s => {
-                let group = Self::Custom(s.to_string());
-                if group.machines(machines).next().is_none() {
-                    return Err(eyre!(
-                        "This group has no machines yet. Add this group to a machine first, using `falconf machines edit`."
-                    ));
-                }
-                Ok(group)
-            }
+            s => Self::Custom(s.to_string()),
         }
+    }
+
+    pub fn parse_for_piece(s: &str, machines: &IndexMap<Machine, MachineData>) -> Result<Self> {
+        let group = Self::parse(s, machines);
+        if let Self::Custom(_) = group
+            && group.machines(machines).next().is_none()
+        {
+            return Err(eyre!(
+                "This group has no machines yet. Add this group to a machine first, using `falconf machines edit`."
+            ));
+        }
+        Ok(group)
     }
 
     pub fn machines<'a>(
