@@ -47,7 +47,7 @@ impl Args {
     }
 }
 
-pub fn edit(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
+pub fn edit(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
     let mut installation = Installation::get(&top_level_args)?;
     let ctx = ExecutionContext::new(&installation, &top_level_args)?;
     let repo = installation.repo_mut();
@@ -78,7 +78,7 @@ pub fn edit(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
 
     let (_machine, machine_data) = args.machine.resolve_mut(machines, &ctx)?;
 
-    if let Some(name) = args.name.take() {
+    if let Some(name) = args.name {
         machine_data.name = name;
     }
     for group in add_groups {

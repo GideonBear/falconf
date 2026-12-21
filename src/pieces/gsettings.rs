@@ -2,6 +2,7 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt;
 use crate::piece::{Autodetect, NonBulkPiece, Piece};
+use crate::pieces::take_args;
 use crate::utils::confirm;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -108,18 +109,9 @@ impl Gsettings {
         }
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        if let [schema, key, value] = &args.value[..] {
-            Ok(Self::new(
-                schema.to_string(),
-                key.to_string(),
-                value.to_string(),
-            )?)
-        } else {
-            Err(eyre!(
-                "Invalid format for gsettings piece: expected <schema> <key> <value>"
-            ))
-        }
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let [schema, key, value] = take_args(args.value, "gsettings", "<schema> <key> <value>")?;
+        Self::new(schema, key, value)
     }
 }
 

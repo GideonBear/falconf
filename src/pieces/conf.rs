@@ -1,6 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::piece::{BulkPiece, Piece};
+use crate::pieces::take_args;
 use crate::utils::{confirm, write_file};
 use color_eyre::Result;
 use color_eyre::eyre::{Context, eyre};
@@ -140,19 +141,10 @@ impl Conf {
         }
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        if let [file, section, key, value] = &args.value[..] {
-            Ok(Self::new(
-                file.parse()?,
-                section.to_string(),
-                key.to_string(),
-                value.to_string(),
-            )?)
-        } else {
-            Err(eyre!(
-                "Invalid format for conf piece: expected <file> <schema> <key> <value>"
-            ))
-        }
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let [file, section, key, value] =
+            take_args(args.value, "conf", "<file> <section> <key> <value>")?;
+        Self::new(file.parse()?, section, key, value)
     }
 }
 

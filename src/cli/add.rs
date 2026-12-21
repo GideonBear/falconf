@@ -124,26 +124,28 @@ pub struct Args {
 }
 
 #[allow(clippy::needless_pass_by_value)]
-pub fn add(top_level_args: TopLevelArgs, mut args: Args) -> Result<()> {
+pub fn add(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
     let mut installation = Installation::get(&top_level_args)?;
     let machines = installation.repo().data().machines();
 
-    let piece = FullPiece::from_cli(&mut args, machines)?;
+    let done = args.done;
+    let has_undo = args.undo.is_some();
+    let piece = FullPiece::from_cli(args, machines)?;
 
     let is_file = piece.file().is_some();
-    if args.done && is_file {
+    if done && is_file {
         return Err(eyre!(
             "The concept of '--done' is incompatible with file pieces. Adding a file piece performs a special action."
         ));
     }
 
-    if args.undo.is_some() && !matches!(piece.piece, PieceEnum::Command(_)) {
+    if has_undo && !matches!(piece.piece, PieceEnum::Command(_)) {
         return Err(eyre!(
             "`--undo` only makes sense with a command piece. Autodetected pieces supply their own undo."
         ));
     }
 
-    add_internal(&mut installation, &top_level_args, vec![(piece, args.done)])
+    add_internal(&mut installation, &top_level_args, vec![(piece, done)])
 }
 
 pub fn add_internal(

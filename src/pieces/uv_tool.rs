@@ -54,21 +54,22 @@ impl NonBulkPiece for UvTool {
 }
 
 impl UvTool {
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        let value = if args.value.len() == 1 {
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let mut value = if args.value.len() == 1 {
             shell_words::split(&args.value[0])?
         } else {
-            args.value.clone()
+            args.value
         };
-        match value.split_first() {
-            Some((package, extra)) if !package.starts_with('-') => Ok(Self {
-                package: package.clone(),
-                args: extra.to_vec(),
-            }),
-            _ => Err(eyre!(
-                "Expected a package name followed by optional `uv tool install` arguments for 'uv-tool' piece, got '{:?}'.",
-                args.value
-            )),
+        if value.first().is_some_and(|p| !p.starts_with('-')) {
+            let package = value.remove(0);
+            Ok(Self {
+                package,
+                args: value,
+            })
+        } else {
+            Err(eyre!(
+                "Expected <package> [args...] for 'uv-tool' piece, got {value:?}"
+            ))
         }
     }
 }

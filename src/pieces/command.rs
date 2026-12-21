@@ -49,10 +49,10 @@ impl Command {
         Ok(())
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
+    pub fn from_cli(args: add::Args) -> Result<Self> {
         Ok(Self {
             command: join_value(&args.value),
-            undo_command: args.undo.clone(),
+            undo_command: args.undo,
         })
     }
 }

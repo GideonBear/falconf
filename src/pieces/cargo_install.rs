@@ -2,10 +2,9 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt;
 use crate::piece::{Autodetect, BulkPiece, Piece};
-use crate::pieces::without_flags;
+use crate::pieces::{take_args, without_flags};
 use crate::utils::which;
 use color_eyre::Result;
-use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
 use shell_words::quote;
 use std::fmt::{Display, Formatter};
@@ -76,14 +75,8 @@ impl BulkPiece for CargoInstall {
 }
 
 impl CargoInstall {
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        if args.value.len() != 1 {
-            return Err(eyre!(
-                "Expected a singular value (crate name) for 'cargo-install' piece, got '{:?}'.",
-                args.value
-            ));
-        }
-        let crate_ = args.value[0].clone();
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let [crate_] = take_args(args.value, "cargo-install", "<crate>")?;
         Ok(Self { crate_ })
     }
 }

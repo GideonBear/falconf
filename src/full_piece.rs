@@ -196,7 +196,7 @@ impl FullPiece {
     }
 
     pub(crate) fn from_cli(
-        args: &mut add::Args,
+        mut args: add::Args,
         machines: &IndexMap<Machine, MachineData>,
     ) -> Result<Self> {
         let comment = args.comment.take();

@@ -2,6 +2,7 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
 use crate::piece::{Autodetect, NonBulkPiece, Piece};
+use crate::pieces::take_args;
 use crate::utils::{confirm, create_parent};
 use color_eyre::Result;
 use color_eyre::eyre::{OptionExt, WrapErr as _, eyre};
@@ -154,15 +155,9 @@ impl File {
             .strip_prefix("/").expect("Invalid file location (no leading slash). Unreachable, we checked for this at construction time.")
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        if args.value.len() != 1 {
-            return Err(eyre!(
-                "Expected a singular value (file location) for 'file' piece, got '{:?}'.",
-                args.value
-            ));
-        }
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let [location] = take_args(args.value, "file", "<file>")?;
 
-        let location = args.value[0].clone();
         // TODO(low): This does resolve symlinks, is that okay?
         let location = std::fs::canonicalize(&location).wrap_err_with(|| {
             format!("Failed to canonicalize file '{location}'. Does it exist?")

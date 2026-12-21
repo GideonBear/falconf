@@ -4,11 +4,23 @@ use crate::execution_context::ExecutionContext;
 use crate::piece::{Autodetect, BulkPiece, NonBulkPiece, Piece};
 use crate::utils::print_id;
 use color_eyre::Result;
+use color_eyre::eyre::eyre;
 use derive_more::{Display, From};
 use itertools::Itertools as _;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::iter;
+
+fn take_args<const N: usize>(
+    value: Vec<String>,
+    piece: &str,
+    expected: &str,
+) -> Result<[String; N]> {
+    value
+        .try_into()
+        .map_err(|value| eyre!("Expected {expected} for '{piece}' piece, got {value:?}"))
+}
 
 fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
     let Some((&program, args)) = command.split_first() else {
@@ -88,7 +100,7 @@ macro_rules! define_pieces {
                 })
             }
 
-            fn from_cli_known(piece: cli::Piece, args: &add::Args) -> Result<Self> {
+            fn from_cli_known(piece: cli::Piece, args: add::Args) -> Result<Self> {
                 Ok(match piece {
                     $(cli::Piece::$bulk_variant => Self::$bulk_variant($bulk_variant::from_cli(args)?),)*
                     $(cli::Piece::$non_bulk_variant => Self::$non_bulk_variant($non_bulk_variant::from_cli(args)?),)*
@@ -211,7 +223,7 @@ impl PieceEnum {
         Ok(())
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
+    pub fn from_cli(args: add::Args) -> Result<Self> {
         Ok(match args.piece {
             None => Self::from_cli_autodetect(args)?,
             Some(piece) => Self::from_cli_known(piece, args)?,
@@ -222,14 +234,15 @@ impl PieceEnum {
         Ok(P::autodetect(command)?.map(Into::into))
     }
 
-    fn from_cli_autodetect(args: &add::Args) -> Result<Self> {
-        let mut command = args.value.clone();
+    fn from_cli_autodetect(args: add::Args) -> Result<Self> {
         // When the piece is known, we leave the value alone
         //  When the piece is unknown, we assume it's a command.
         //  If there's only a single value, split it so we can do proper autodetection.
-        if command.len() == 1 {
-            command = shell_words::split(&command[0])?;
-        }
+        let command = if args.value.len() == 1 {
+            Cow::Owned(shell_words::split(&args.value[0])?)
+        } else {
+            Cow::Borrowed(args.value.as_slice())
+        };
         let command = command.iter().map(String::as_str).collect::<Vec<&str>>();
 
         let mut unknown = None;
@@ -272,7 +285,7 @@ mod tests {
             None,
             vec![],
         );
-        let piece = PieceEnum::from_cli(&args)?;
+        let piece = PieceEnum::from_cli(args)?;
         assert!(matches!(piece, PieceEnum::Apt(_)));
 
         Ok(())
@@ -287,7 +300,7 @@ mod tests {
             None,
             vec![],
         );
-        let piece = PieceEnum::from_cli(&args)?;
+        let piece = PieceEnum::from_cli(args)?;
         assert!(matches!(piece, PieceEnum::Apt(_)));
 
         Ok(())
@@ -300,14 +313,14 @@ mod tests {
             "apt install rolldice --yes",
         ] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
-            let piece = PieceEnum::from_cli(&args)?;
+            let piece = PieceEnum::from_cli(args)?;
             assert!(matches!(piece, PieceEnum::Apt(_)));
             assert_eq!(piece.to_string(), "apt install rolldice");
         }
 
         for value in ["cargo install -y ripgrep", "cargo binstall ripgrep -y"] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
-            let piece = PieceEnum::from_cli(&args)?;
+            let piece = PieceEnum::from_cli(args)?;
             assert!(matches!(piece, PieceEnum::CargoInstall(_)));
         }
 
@@ -317,7 +330,7 @@ mod tests {
             "cargo install --locked ripgrep",
         ] {
             let args = add_args_util(None, vec![value.to_string()], None, None, vec![]);
-            let piece = PieceEnum::from_cli(&args)?;
+            let piece = PieceEnum::from_cli(args)?;
             assert!(matches!(piece, PieceEnum::Command(_)));
         }
 
@@ -333,7 +346,7 @@ mod tests {
             None,
             vec![],
         );
-        let piece = PieceEnum::from_cli(&args)?;
+        let piece = PieceEnum::from_cli(args)?;
         assert!(matches!(piece, PieceEnum::AptRemove(_)));
         assert_eq!(piece.to_string(), "apt remove --autoremove vlc");
 
@@ -344,7 +357,7 @@ mod tests {
             None,
             vec![],
         );
-        assert!(matches!(PieceEnum::from_cli(&args)?, PieceEnum::DebGet(_)));
+        assert!(matches!(PieceEnum::from_cli(args)?, PieceEnum::DebGet(_)));
 
         let args = add_args_util(
             None,
@@ -353,15 +366,15 @@ mod tests {
             None,
             vec![],
         );
-        let piece = PieceEnum::from_cli(&args)?;
+        let piece = PieceEnum::from_cli(args)?;
         assert!(matches!(piece, PieceEnum::UvTool(_)));
         assert_eq!(piece.to_string(), "uv tool install ruff --with foo");
 
         let args = add_args_util(None, vec!["ln -s a b".to_string()], None, None, vec![]);
-        assert!(matches!(PieceEnum::from_cli(&args)?, PieceEnum::Command(_)));
+        assert!(matches!(PieceEnum::from_cli(args)?, PieceEnum::Command(_)));
 
         let args = add_args_util(None, vec!["/".to_string()], None, None, vec![]);
-        assert!(PieceEnum::from_cli(&args).is_err());
+        assert!(PieceEnum::from_cli(args).is_err());
 
         Ok(())
     }

@@ -50,7 +50,7 @@ impl Manual {
         Ok(())
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
+    pub fn from_cli(args: add::Args) -> Result<Self> {
         Ok(Self {
             message: join_value(&args.value),
         })

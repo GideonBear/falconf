@@ -2,8 +2,8 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
 use crate::piece::{Autodetect, BulkPiece, Piece};
+use crate::pieces::take_args;
 use color_eyre::Result;
-use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 use std::process;
@@ -50,14 +50,8 @@ impl DebGet {
         Ok(())
     }
 
-    pub fn from_cli(args: &add::Args) -> Result<Self> {
-        if args.value.len() != 1 {
-            return Err(eyre!(
-                "Expected a singular value (package name) for 'deb-get' piece, got '{:?}'.",
-                args.value
-            ));
-        }
-        let package = args.value[0].clone();
+    pub fn from_cli(args: add::Args) -> Result<Self> {
+        let [package] = take_args(args.value, "deb-get", "<package>")?;
         Ok(Self { package })
     }
 }
