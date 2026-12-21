@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt;
-use crate::piece::{Autodetect, BulkPiece, Piece};
+use crate::piece::{Autodetect, Autodetectable, BulkPiece, Piece};
 use crate::pieces::without_flags;
 use crate::utils::which;
 use color_eyre::Result;
@@ -34,7 +34,9 @@ impl Piece for CargoInstall {
             None,
         ))
     }
+}
 
+impl Autodetectable for CargoInstall {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         if let &["cargo", "install" | "binstall", crate_] =
             without_flags(command, &["-y", "--no-confirm"]).as_slice()

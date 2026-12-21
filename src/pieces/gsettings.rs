@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt;
-use crate::piece::{Autodetect, NonBulkPiece, Piece};
+use crate::piece::{Autodetect, Autodetectable, NonBulkPiece, Piece};
 use crate::utils::confirm;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -22,7 +22,9 @@ impl Piece for Gsettings {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
     }
+}
 
+impl Autodetectable for Gsettings {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         match command {
             &["gsettings", "set", schema, key, value] => Ok(Autodetect::Detected(Self::new(

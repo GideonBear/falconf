@@ -1,6 +1,6 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
-use crate::piece::{NonBulkPiece, Piece};
+use crate::piece::{Autodetectable, NonBulkPiece, Piece};
 use crate::utils::{join_value, press_enter};
 use color_eyre::Result;
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,8 @@ impl Piece for Manual {
         ))
     }
 }
+
+impl Autodetectable for Manual {}
 
 impl NonBulkPiece for Manual {
     fn execute(&mut self, _ctx: &ExecutionContext) -> Result<()> {

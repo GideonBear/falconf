@@ -1,7 +1,7 @@
 use crate::cli;
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
-use crate::piece::{Autodetect, BulkPiece, NonBulkPiece as _, Piece};
+use crate::piece::{Autodetect, Autodetectable, BulkPiece, NonBulkPiece, Piece};
 use crate::pieces::apt::Apt;
 use crate::pieces::apt_remove::AptRemove;
 use crate::pieces::cargo_install::CargoInstall;
@@ -16,6 +16,7 @@ use crate::pieces::uv_tool::UvTool;
 use crate::utils::print_id;
 use color_eyre::Result;
 use derive_more::Display;
+use enum_dispatch::enum_dispatch;
 use itertools::Itertools as _;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,7 @@ fn without_flags<'a>(command: &[&'a str], ignored: &[&str]) -> Vec<&'a str> {
 #[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
 #[serde(untagged)]
+#[enum_dispatch(Piece)]
 pub enum PieceEnum {
     Bulk(BulkPieceEnum),
     NonBulk(NonBulkPieceEnum),
@@ -53,6 +55,7 @@ pub enum PieceEnum {
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
+#[enum_dispatch(Piece)]
 pub enum BulkPieceEnum {
     Apt(Apt),
     AptRemove(AptRemove),
@@ -61,21 +64,10 @@ pub enum BulkPieceEnum {
     Conf(Conf),
 }
 
-impl BulkPieceEnum {
-    fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        match self {
-            Self::Apt(apt) => apt.seed(ctx),
-            Self::AptRemove(apt_remove) => apt_remove.seed(ctx),
-            Self::DebGet(deb_get) => deb_get.seed(ctx),
-            Self::CargoInstall(cargo_install) => cargo_install.seed(ctx),
-            Self::Conf(conf) => conf.seed(ctx),
-        }
-    }
-}
-
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Display)]
 #[cfg_attr(test, derive(PartialEq))]
+#[enum_dispatch(Piece, NonBulkPiece)]
 pub enum NonBulkPieceEnum {
     Command(Command),
     File(File),
@@ -83,41 +75,6 @@ pub enum NonBulkPieceEnum {
     Gsettings(Gsettings),
     UvTool(UvTool),
     FalconfInit(FalconfInit),
-}
-
-impl NonBulkPieceEnum {
-    fn execute(&mut self, ctx: &ExecutionContext) -> Result<()> {
-        match self {
-            Self::Command(command) => command.execute(ctx),
-            Self::File(file) => file.execute(ctx),
-            Self::Manual(manual) => manual.execute(ctx),
-            Self::Gsettings(gsettings) => gsettings.execute(ctx),
-            Self::UvTool(uv_tool) => uv_tool.execute(ctx),
-            Self::FalconfInit(falconf_init) => falconf_init.execute(ctx),
-        }
-    }
-
-    fn undo(&mut self, ctx: &ExecutionContext) -> Result<()> {
-        match self {
-            Self::Command(command) => command.undo(ctx),
-            Self::File(file) => file.undo(ctx),
-            Self::Manual(manual) => manual.undo(ctx),
-            Self::Gsettings(gsettings) => gsettings.undo(ctx),
-            Self::UvTool(uv_tool) => uv_tool.undo(ctx),
-            Self::FalconfInit(falconf_init) => falconf_init.undo(ctx),
-        }
-    }
-
-    fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        match self {
-            Self::Command(command) => command.seed(ctx),
-            Self::File(file) => file.seed(ctx),
-            Self::Manual(manual) => manual.seed(ctx),
-            Self::Gsettings(gsettings) => gsettings.seed(ctx),
-            Self::UvTool(uv_tool) => uv_tool.seed(ctx),
-            Self::FalconfInit(falconf_init) => falconf_init.seed(ctx),
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -328,7 +285,7 @@ impl PieceEnum {
                 try_autodetect!(|p| Self::NonBulk(NonBulkPieceEnum::$variant(p)), $variant);
             };
             ($wrap:expr, $variant:ident) => {
-                match <$variant as Piece>::autodetect(&command)? {
+                match <$variant as Autodetectable>::autodetect(&command)? {
                     Autodetect::Detected(piece) => {
                         info!(
                             "Using `{}` piece instead of `command`",
@@ -361,13 +318,6 @@ impl PieceEnum {
         Ok(Self::NonBulk(NonBulkPieceEnum::Command(Command::from_cli(
             args,
         ))))
-    }
-
-    pub fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
-        match self {
-            Self::Bulk(piece) => piece.seed(ctx),
-            Self::NonBulk(piece) => piece.seed(ctx),
-        }
     }
 }
 

@@ -2,6 +2,7 @@ use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::group::Group;
 use crate::machine::{Machine, MachineData};
+use crate::piece::Piece as _;
 use crate::pieces::{NonBulkPieceEnum, PieceEnum};
 use crate::utils::print_id;
 use color_eyre::Result;

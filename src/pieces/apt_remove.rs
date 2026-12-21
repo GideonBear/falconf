@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetect, BulkPiece, Piece};
+use crate::piece::{Autodetect, Autodetectable, BulkPiece, Piece};
 use crate::pieces::without_flags;
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
@@ -20,7 +20,9 @@ impl Piece for AptRemove {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
     }
+}
 
+impl Autodetectable for AptRemove {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         if let &["apt", "remove" | "autoremove" | "purge", package] =
             without_flags(command, &["-y", "--yes", "--autoremove"]).as_slice()

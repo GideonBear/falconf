@@ -1,5 +1,6 @@
 use crate::execution_context::ExecutionContext;
 use color_eyre::Result;
+use enum_dispatch::enum_dispatch;
 use std::fmt::Display;
 
 pub enum Autodetect<T> {
@@ -12,20 +13,21 @@ pub enum Autodetect<T> {
     NotMatched,
 }
 
+#[enum_dispatch]
 pub trait Piece: Display {
     /// Returns: (command, done, post_init_command)
     fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)>;
+}
 
+pub trait Autodetectable: Sized {
     /// Try to autodetect this piece from a shell-split CLI command.
-    fn autodetect(_command: &[&str]) -> Result<Autodetect<Self>>
-    where
-        Self: Sized,
-    {
+    fn autodetect(_command: &[&str]) -> Result<Autodetect<Self>> {
         Ok(Autodetect::NotMatched)
     }
 }
 
 /// A single piece of configuration (non-bulk)
+#[enum_dispatch]
 pub trait NonBulkPiece: Piece {
     /// Execute a single piece.
     fn execute(&mut self, ctx: &ExecutionContext) -> Result<()>;

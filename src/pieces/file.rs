@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{Autodetect, NonBulkPiece, Piece};
+use crate::piece::{Autodetect, Autodetectable, NonBulkPiece, Piece};
 use crate::utils::{confirm, create_parent};
 use color_eyre::Result;
 use color_eyre::eyre::{OptionExt, WrapErr as _, eyre};
@@ -49,7 +49,9 @@ impl Piece for File {
             )),
         ))
     }
+}
 
+impl Autodetectable for File {
     fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
         match command {
             ["ln", ..] => Ok(Autodetect::Unknown("ln")),
