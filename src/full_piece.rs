@@ -199,7 +199,7 @@ impl FullPiece {
         args: &mut add::Args,
         machines: &IndexMap<Machine, MachineData>,
     ) -> Result<Self> {
-        let comment = args.comment.clone();
+        let comment = args.comment.take();
         let group = match args.group.take() {
             None => Group::All,
             Some(group) => Group::parse_for_piece(&group, machines)?,
