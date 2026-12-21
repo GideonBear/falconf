@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{NonBulkPiece, Piece};
+use crate::piece::{Autodetect, NonBulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,19 @@ pub struct UvTool {
 impl Piece for UvTool {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
+    }
+
+    fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
+        match command {
+            &["uv", "tool", "install", package, ref extra @ ..] if !package.starts_with('-') => {
+                Ok(Autodetect::Detected(Self {
+                    package: package.to_string(),
+                    args: extra.iter().map(|&s| s.to_owned()).collect(),
+                }))
+            }
+            ["uv", "tool", "install", ..] => Ok(Autodetect::Unknown("uv tool install")),
+            _ => Ok(Autodetect::NotMatched),
+        }
     }
 }
 
@@ -48,24 +61,15 @@ impl UvTool {
             args.value.clone()
         };
         match value.split_first() {
-            Some((package, extra)) if !package.starts_with('-') => Ok(Self::from_cli_autodetected(
-                args,
-                package.clone(),
-                extra.to_vec(),
-            )),
+            Some((package, extra)) if !package.starts_with('-') => Ok(Self {
+                package: package.clone(),
+                args: extra.to_vec(),
+            }),
             _ => Err(eyre!(
                 "Expected a package name followed by optional `uv tool install` arguments for 'uv-tool' piece, got '{:?}'.",
                 args.value
             )),
         }
-    }
-
-    pub const fn from_cli_autodetected(
-        _args: &add::Args,
-        package: String,
-        args: Vec<String>,
-    ) -> Self {
-        Self { package, args }
     }
 }
 

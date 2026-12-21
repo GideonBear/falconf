@@ -11,8 +11,9 @@ use color_eyre::eyre::eyre;
 use log::info;
 use std::path::Path;
 
-#[derive(ValueEnum, Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(ValueEnum, strum::Display, Copy, Clone, Debug, PartialEq, Eq)]
 #[value(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
 pub enum Piece {
     /// Executes a command in a shell. Expects a command as value.
     Command,

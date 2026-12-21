@@ -2,9 +2,27 @@ use crate::execution_context::ExecutionContext;
 use color_eyre::Result;
 use std::fmt::Display;
 
+pub enum Autodetect<T> {
+    /// The command was recognized as this piece.
+    Detected(T),
+    /// The command looks related to this piece (carrying the matched command prefix, e.g. `"apt"`),
+    /// so warn and fall back to `command` if no other piece matches.
+    Unknown(&'static str),
+    /// This piece does not apply to the command.
+    NotMatched,
+}
+
 pub trait Piece: Display {
     /// Returns: (command, done, post_init_command)
     fn seed(&self, ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)>;
+
+    /// Try to autodetect this piece from a shell-split CLI command.
+    fn autodetect(_command: &[&str]) -> Result<Autodetect<Self>>
+    where
+        Self: Sized,
+    {
+        Ok(Autodetect::NotMatched)
+    }
 }
 
 /// A single piece of configuration (non-bulk)

@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{BulkPiece, Piece};
+use crate::piece::{Autodetect, BulkPiece, Piece};
 use color_eyre::Result;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};
@@ -18,6 +18,16 @@ pub struct DebGet {
 impl Piece for DebGet {
     fn seed(&self, _ctx: &ExecutionContext) -> Result<(String, bool, Option<String>)> {
         Ok((self.to_string(), true, None))
+    }
+
+    fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
+        match command {
+            &["deb-get", "install", package] => Ok(Autodetect::Detected(Self {
+                package: package.to_string(),
+            })),
+            ["deb-get", ..] => Ok(Autodetect::Unknown("deb-get")),
+            _ => Ok(Autodetect::NotMatched),
+        }
     }
 }
 
@@ -49,10 +59,6 @@ impl DebGet {
         }
         let package = args.value[0].clone();
         Ok(Self { package })
-    }
-
-    pub const fn from_cli_autodetected(_args: &add::Args, package: String) -> Self {
-        Self { package }
     }
 }
 

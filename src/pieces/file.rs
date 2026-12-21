@@ -1,7 +1,7 @@
 use crate::cli::add;
 use crate::execution_context::ExecutionContext;
 use crate::logging::CommandExt as _;
-use crate::piece::{NonBulkPiece, Piece};
+use crate::piece::{Autodetect, NonBulkPiece, Piece};
 use crate::utils::{confirm, create_parent};
 use color_eyre::Result;
 use color_eyre::eyre::{OptionExt, WrapErr as _, eyre};
@@ -48,6 +48,17 @@ impl Piece for File {
                 quote(target.to_str().ok_or_eyre("Non-unicode path")?)
             )),
         ))
+    }
+
+    fn autodetect(command: &[&str]) -> Result<Autodetect<Self>> {
+        match command {
+            ["ln", ..] => Ok(Autodetect::Unknown("ln")),
+            [path] if Path::new(path).exists() => Err(eyre!(
+                "Refusing to add command piece which is also a valid path. \
+                    Please use -f if you meant to add a file, or -c to explicitly add a command."
+            )),
+            _ => Ok(Autodetect::NotMatched),
+        }
     }
 }
 
