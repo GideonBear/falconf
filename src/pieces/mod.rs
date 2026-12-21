@@ -266,6 +266,14 @@ impl PieceEnum {
         })
     }
 
+    fn detect<P, E>(command: &[&str]) -> Result<Autodetect<Self>>
+    where
+        P: Autodetectable + Into<E>,
+        E: Into<Self>,
+    {
+        Ok(P::autodetect(command)?.map(|piece| piece.into().into()))
+    }
+
     fn from_cli_autodetect(args: &add::Args) -> Result<Self> {
         let mut command = args.value.clone();
         // When the piece is known, we leave the value alone
@@ -276,40 +284,41 @@ impl PieceEnum {
         }
         let command = command.iter().map(String::as_str).collect::<Vec<&str>>();
 
-        let mut unknown = None;
-        macro_rules! try_autodetect {
-            (Bulk, $variant:ident) => {
-                try_autodetect!(|p| Self::Bulk(BulkPieceEnum::$variant(p)), $variant);
-            };
-            (NonBulk, $variant:ident) => {
-                try_autodetect!(|p| Self::NonBulk(NonBulkPieceEnum::$variant(p)), $variant);
-            };
-            ($wrap:expr, $variant:ident) => {
-                match <$variant as Autodetectable>::autodetect(&command)? {
-                    Autodetect::Detected(piece) => {
-                        info!(
-                            "Using `{}` piece instead of `command`",
-                            cli::Piece::$variant
-                        );
-                        return Ok($wrap(piece));
-                    }
-                    Autodetect::Unknown(cmd) => {
-                        unknown.get_or_insert((cmd, cli::Piece::$variant));
-                    }
-                    Autodetect::NotMatched => {}
-                }
-            };
-        }
+        type Detector = fn(&[&str]) -> Result<Autodetect<PieceEnum>>;
+        let detectors: &[(cli::Piece, Detector)] = &[
+            (cli::Piece::Apt, Self::detect::<Apt, BulkPieceEnum>),
+            (
+                cli::Piece::AptRemove,
+                Self::detect::<AptRemove, BulkPieceEnum>,
+            ),
+            (cli::Piece::DebGet, Self::detect::<DebGet, BulkPieceEnum>),
+            (
+                cli::Piece::CargoInstall,
+                Self::detect::<CargoInstall, BulkPieceEnum>,
+            ),
+            (cli::Piece::Conf, Self::detect::<Conf, BulkPieceEnum>),
+            (cli::Piece::File, Self::detect::<File, NonBulkPieceEnum>),
+            (cli::Piece::Manual, Self::detect::<Manual, NonBulkPieceEnum>),
+            (
+                cli::Piece::Gsettings,
+                Self::detect::<Gsettings, NonBulkPieceEnum>,
+            ),
+            (cli::Piece::UvTool, Self::detect::<UvTool, NonBulkPieceEnum>),
+        ];
 
-        try_autodetect!(Bulk, Apt);
-        try_autodetect!(Bulk, AptRemove);
-        try_autodetect!(Bulk, DebGet);
-        try_autodetect!(Bulk, CargoInstall);
-        try_autodetect!(Bulk, Conf);
-        try_autodetect!(NonBulk, File);
-        try_autodetect!(NonBulk, Manual);
-        try_autodetect!(NonBulk, Gsettings);
-        try_autodetect!(NonBulk, UvTool);
+        let mut unknown = None;
+        for &(target, detect) in detectors {
+            match detect(&command)? {
+                Autodetect::Detected(piece) => {
+                    info!("Using `{target}` piece instead of `command`");
+                    return Ok(piece);
+                }
+                Autodetect::Unknown(cmd) => {
+                    unknown.get_or_insert((cmd, target));
+                }
+                Autodetect::NotMatched => {}
+            }
+        }
 
         if let Some((cmd, target)) = unknown {
             warn!("Unknown `{cmd}` command, using 'command' (instead of '{target}')");

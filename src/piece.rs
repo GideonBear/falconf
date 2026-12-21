@@ -13,6 +13,16 @@ pub enum Autodetect<T> {
     NotMatched,
 }
 
+impl<T> Autodetect<T> {
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Autodetect<U> {
+        match self {
+            Self::Detected(piece) => Autodetect::Detected(f(piece)),
+            Self::Unknown(cmd) => Autodetect::Unknown(cmd),
+            Self::NotMatched => Autodetect::NotMatched,
+        }
+    }
+}
+
 #[enum_dispatch]
 pub trait Piece: Display {
     /// Returns: (command, done, post_init_command)
