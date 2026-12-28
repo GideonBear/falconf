@@ -36,7 +36,7 @@ strum = { version = "0.28.0", features = ["derive"] }
 derive_more = { version = "2.1.1", features = ["display", "from"] }
 
 [dev-dependencies]
-ctor = "=1.0.14"
+ctor = "=1.0.15"
 include_optional = "=1.1.1"
 regex = "=1.13.2"
 tempfile = "=3.27.0"
