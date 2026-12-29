@@ -303,7 +303,7 @@ impl Repo {
             .repository
             .statuses(Some(
                 StatusOptions::new()
-                    .pathspec(&path)
+                    .pathspec(&path)?
                     .disable_pathspec_match(true)
                     .include_untracked(true)
                     .recurse_untracked_dirs(true)
