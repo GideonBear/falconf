@@ -111,13 +111,14 @@ impl NonBulkPiece for File {
                         String::from_utf8_lossy(&diff.stdout)
                     ))? {
                         info!("Overwriting file according to user input.");
-                        debug!("Removing file");
-                        remove_file(&self.location).wrap_err("Failed to remove file.")?;
                     } else {
                         return Err(eyre!("Aborted"));
                     }
                 }
             }
+
+            debug!("Removing file");
+            remove_file(&self.location).wrap_err("Failed to remove file.")?;
         } else if let Some(expected_previous_content) = &self.expected_previous_content {
             return Err(eyre!(
                 "File was expected to exist and have content, but it doesn't exist. Expected content: '{expected_previous_content}'."
