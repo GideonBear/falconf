@@ -11,7 +11,7 @@ use color_eyre::{Report, Result};
 use ini_preserve::Ini;
 use itertools::{EitherOrBoth, Itertools};
 use log::info;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 #[derive(clap::Args, Debug)]
@@ -37,10 +37,10 @@ pub fn watch_conf(top_level_args: TopLevelArgs, args: Args) -> Result<()> {
                             .into_iter()
                             .map(|(k, v)| ((section.to_string(), k.to_string()), v.to_string()))
                     })
-                    .collect::<Vec<_>>(),
+                    .collect::<BTreeMap<_, _>>(),
             )
         } else {
-            Ok(Vec::new())
+            Ok(BTreeMap::new())
         }
     };
 
