@@ -128,7 +128,7 @@ enum Commands {
     WatchConf(watch_conf::Args),
 
     #[command(
-        about = "Mark a piece as done (or with --undo, not done) on this machine without executing or undoing it"
+        about = "Mark a piece as done (or with --undo, not done) without executing or undoing it"
     )]
     Done(done::Args),
 

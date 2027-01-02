@@ -136,8 +136,17 @@ impl FullPiece {
         self.done_on.insert(machine);
     }
 
+    pub fn done_all(&mut self, machines: &IndexMap<Machine, MachineData>) {
+        self.done_on
+            .extend(self.group.machines(machines).map(|(&machine, _)| machine));
+    }
+
     pub fn not_done(&mut self, machine: Machine) {
         self.done_on.remove(&machine);
+    }
+
+    pub fn not_done_all(&mut self) {
+        self.done_on.clear();
     }
 
     pub fn add(&mut self, ctx: &ExecutionContext, done: bool) -> Result<u32> {
