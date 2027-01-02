@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10](https://github.com/GideonBear/falconf/compare/v0.5.9...v0.5.10) - 2027-01-02
+
+### Added
+- *(done)* add --all flag to mark pieces done or not done across all machines
+- *(list)* add --group
+- *(add)* remove `-g` as short flag for `--gsettings`
+- *(add)* add `-p` as short flag for `--pieces`
+
+### Fixed
+- *(watch-conf)* collect entries into BTreeMap before merge_join_by
+- *(file)* remove existing file in all cases
+
 ## [0.5.9](https://github.com/GideonBear/falconf/compare/v0.5.8...v0.5.9) - 2026-12-21
 
 ### Added
